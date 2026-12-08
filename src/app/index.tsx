@@ -10,12 +10,12 @@ export default function Index() {
   useEffect(() => {
     if (loading) return;
 
-    // Navigate based on authentication status
-    if (user) {
-      router.replace('/(app)');
-    } else {
-      router.replace('/(auth)/login');
-    }
+    // Both authenticated users and guests land on `/(app)` — guests can
+    // browse (e.g. the Small Moving wizard) without signing in first, and
+    // are only gated at specific in-app actions (like RFQ submission) that
+    // explicitly require an account. There's no reactive auth guard
+    // elsewhere in the tree, so this redirect only runs once on cold start.
+    router.replace('/(app)');
   }, [user, loading]);
 
   // Show loading screen while checking auth status

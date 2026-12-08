@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "lychee moving",
-    "slug": "lychee-moving",
+    "slug": "lychee-user",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./src/assets/icon.png",
@@ -22,7 +22,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.lycheetech.moving",
+      "package": "com.lycheemove.user",
       "googleServicesFile": "./google-services.json",
       "newArchEnabled": true
     },
@@ -46,7 +46,13 @@
       ],
       "@react-native-firebase/app",
       "@react-native-firebase/auth",
-      "@react-native-firebase/crashlytics"
+      "@react-native-firebase/crashlytics",
+      [
+        "expo-notifications",
+        {
+          "icon": "./src/assets/icon.png"
+        }
+      ]
     ]
   }
 }

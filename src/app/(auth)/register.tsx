@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
-import { useRouter, Link } from 'expo-router';
+import { useRouter, useLocalSearchParams, Link } from 'expo-router';
 import { Container, Button, Input, Layout } from '../../components/ui';
 import { Text as CustomText } from '../../components/ui/text';
 import { useColors } from '../../hooks/useColors';
@@ -11,6 +11,7 @@ export default function RegisterScreen() {
   const router = useRouter();
   const colors = useColors();
   const { signUp } = useAuth();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,7 +41,12 @@ export default function RegisterScreen() {
 
     try {
       await signUp(email, password);
-      // Navigation will happen automatically via the auth state listener in index.tsx
+      // Explicit navigation is required here rather than relying on
+      // index.tsx's auth-state-listener redirect — a guest reaching this
+      // screen mid-wizard (e.g. from the Small Moving Submit gate) never
+      // mounts `/` at all, so that listener never fires. `returnTo` (when
+      // present) sends them straight back to wherever they came from.
+      router.replace((returnTo as any) || '/(app)');
     } catch (err: any) {
       setError(err.message || 'Failed to create account. Please try again.');
     } finally {
@@ -130,7 +136,10 @@ export default function RegisterScreen() {
               <Text style={{ color: colors.text }}>
                 Already have an account?{' '}
               </Text>
-              <Link href="/(auth)/login" asChild>
+              <Link
+                href={{ pathname: '/(auth)/login', params: returnTo ? { returnTo } : undefined }}
+                asChild
+              >
                 <Text style={[styles.loginLink, { color: colors.primary }]}>
                   Sign In
                 </Text>

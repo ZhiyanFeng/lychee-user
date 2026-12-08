@@ -3,7 +3,7 @@
 ## 📂 Complete Folder Structure
 
 ```
-lycheetech-movingapp/
+lychee-user/
 │
 ├── 📁 app/                                    # Expo Router directory
 │   ├── 📁 (tabs)/                            # Tab-based navigation

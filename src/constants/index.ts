@@ -18,27 +18,29 @@ export const APP_VERSION = '1.0.0';
 // Required by Google Sign-In / Credential Manager to obtain an ID token
 // that can be exchanged for a Firebase credential.
 export const GOOGLE_WEB_CLIENT_ID =
-  '421396089888-pjujm9ns7dervsss2mdcgtpbqgrtp3nu.apps.googleusercontent.com';
+  '189604015221-8tn5thui260p0qkf9qd2mkv7mejha6qb.apps.googleusercontent.com';
 
 // Google Places API key for address autocomplete (moving-request wizard).
 // NOTE: This must be a separate key from GOOGLE_WEB_CLIENT_ID above — that
 // one is an OAuth client ID for Firebase/Google Sign-In, this is a Places API
-// key from Google Cloud Console with "Places API" enabled.
+// key from Google Cloud Console with "Places API (New)" enabled.
 //
-// Used via `react-native-google-places-sdk` (native Places SDK for
-// Android/iOS, initialized once in `app/_layout.tsx`), NOT a raw REST call.
-// Because the native SDK attaches this app's package name + SHA-1
-// certificate fingerprint (Android) / bundle ID (iOS) to every request, the
-// key CAN and SHOULD be restricted:
+// Used via direct REST calls to `places.googleapis.com/v1` (see
+// `src/services/placesService.ts`), NOT the native `react-native-google-places-sdk`
+// (that wrapper only supports the legacy Places API, not the New API).
+// `placesService.ts` attaches `X-Android-Package`/`X-Android-Cert` (Android)
+// or `X-Ios-Bundle-Identifier` (iOS) headers to every request, so this key
+// can still be restricted the same way a native-SDK key would be:
 //   Console path: APIs & Services > Credentials > (this key) > Application
-//   restrictions > "Android apps" -> add package name `com.lycheetech.moving`
-//   + the SHA-1 fingerprint of your signing cert (debug AND release each
-//   need their own entry — get the debug one via:
-//   `keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android -keypass android`).
-//   Also add an "iOS apps" entry with the bundle ID if/when iOS is built.
-// Also ensure "Places API" (legacy) is enabled under API restrictions, and
+//   restrictions > "Android apps" -> add package name `com.lycheemove.user`
+//   + the SHA-1 fingerprint of android/app/debug.keystore (used for both
+//   debug AND release builds in this repo — see android/app/build.gradle):
+//   `keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android -keypass android`
+//   Also add an "iOS apps" entry with the bundle ID once `app.json`'s
+//   `ios.bundleIdentifier` is set.
+// Also ensure "Places API (New)" is enabled under API restrictions, and
 // billing is enabled on the project.
-export const GOOGLE_PLACES_API_KEY = 'AIzaSyBg7fYlAWwn4Fu7BFnKoiV0kT_KoStdEiI';
+export const GOOGLE_PLACES_API_KEY = 'AIzaSyBcRYhjzYo0EcY8soJjHKREWYQQ5NiV2-Q';
 
 // Storage keys
 export const STORAGE_KEYS = {
@@ -77,6 +79,11 @@ export const API_ENDPOINTS = {
   // All bids (quotes) submitted by movers against a given RFQ —
   // `@GetMapping("/rfq/{rfqId}")` on the backend's bid controller.
   BIDS_FOR_RFQ: (rfqId: string) => `bids/rfq/${rfqId}`,
+  // Push notification device-token registration. POST registers/updates the
+  // caller's current device token (Authorization header identifies the
+  // `USER`); DELETE removes it on logout so the device stops receiving
+  // alerts for an account that's no longer signed in on it.
+  NOTIFICATION_DEVICES: '/notifications/devices',
 } as const;
 
 // Theme colors

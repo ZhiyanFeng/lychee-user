@@ -1,4 +1,5 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
+import { getIdToken } from '@react-native-firebase/auth';
 import { API_BASE_URL } from '../constants';
 import { firebaseAuth } from '../config/firebase';
 
@@ -27,7 +28,7 @@ class ApiService {
         // when it's expired, so this is cheap on every request.
         const currentUser = firebaseAuth.currentUser;
         if (currentUser) {
-          const token = await currentUser.getIdToken();
+          const token = await getIdToken(currentUser);
           config.headers = config.headers ?? {};
           config.headers.Authorization = `Bearer ${token}`;
         }

@@ -8,7 +8,11 @@ import { spacing } from '../../../themes';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchServices, selectServices, MovingService } from '../../store/slices/servicesSlice';
 import { fetchMoveScopes } from '../../store/slices/moveScopesSlice';
-import { resetMovingRequest, setServiceId } from '../../store/slices/movingRequestSlice';
+import {
+  resetMovingRequest,
+  setServiceId,
+  selectWizardStep,
+} from '../../store/slices/movingRequestSlice';
 
 // Local icon lookup keyed by `moving_services.code`, since the backend row
 // has no icon column.
@@ -39,6 +43,7 @@ export default function ExploreScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const services = useAppSelector(selectServices);
+  const wizardStep = useAppSelector(selectWizardStep);
   const { loading, error } = useAppSelector((state) => state.services);
 
   useEffect(() => {
@@ -53,11 +58,20 @@ export default function ExploreScreen() {
     const route = SERVICE_ROUTES[service.code];
     if (!route) return;
     if (SERVICES_USING_REDUX_DRAFT.has(service.code)) {
-      // Start the wizard fresh each time it's entered from Explore, then
-      // record which service the user picked so movingRequestSlice already
+      // Only wipe movingRequestSlice if there's nothing worth resuming
+      // (wizardStep === 1 means either a never-started or already-
+      // submitted draft — submitting already calls `resetMovingRequest`
+      // itself). Unconditionally resetting here used to destroy an
+      // in-progress draft any time the user was bounced back to Explore
+      // mid-wizard — e.g. returning from the Step 3 "Create Profile"
+      // detour — and then re-tapped this tile to resume: they'd land back
+      // on a blank Step 1 instead of their pinned Step 3 review.
+      if (wizardStep === 1) {
+        dispatch(resetMovingRequest());
+      }
+      // Record which service the user picked so movingRequestSlice already
       // has it by the time they reach the moving-request screen. The
       // backend's createRfq contract expects a numeric serviceId.
-      dispatch(resetMovingRequest());
       dispatch(setServiceId(Number(service.id)));
       router.push(route as any);
       return;

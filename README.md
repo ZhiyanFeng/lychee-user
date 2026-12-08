@@ -5,7 +5,7 @@ A modern React Native application built with TypeScript, Expo, Redux Toolkit, an
 ## 📁 Project Structure
 
 ```
-lycheetech-movingapp/
+lychee-user/
 ├── app/                          # Expo Router app directory
 │   ├── (tabs)/                   # Tab navigation
 │   ├── profile/                  # Profile section

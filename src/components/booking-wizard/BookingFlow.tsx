@@ -294,7 +294,12 @@ export function BookingFlow() {
   // restarting the wizard from Step 1.
   const handleCreateProfile = () => {
     persistDraftToStore(3);
-    router.push('/profile/edit');
+    // See `SmallMovingWizardScreen.handleCreateProfile` for why this is an
+    // explicit `returnTo` rather than relying on `router.back()`.
+    router.push({
+      pathname: '/profile/edit',
+      params: { returnTo: '/moving-request' },
+    } as any);
   };
 
   const handleNext = () => {

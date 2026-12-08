@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Container, Button, Input, Layout, Text, PhoneNumberInput } from '../../components/ui';
 import { useColors } from '../../hooks/useColors';
 import { useAuth } from '../../hooks';
@@ -36,6 +36,23 @@ export default function EditProfileScreen() {
   const colors = useColors();
   const dispatch = useAppDispatch();
   const { user: firebaseUser } = useAuth();
+  // Set by a wizard's `handleCreateProfile` (e.g. `SmallMovingWizardScreen`,
+  // `BookingFlow`) to the exact route it came from. Preferred over
+  // `router.back()`: with multiple wizards sharing similarly-titled steps,
+  // an ambiguous back-stack entry could otherwise land the user on the
+  // wrong wizard, or an unexpectedly-early step, instead of resuming
+  // exactly where they left off.
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+
+  const navigateBack = () => {
+    if (returnTo) {
+      router.replace(returnTo as any);
+    } else if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(app)/explore');
+    }
+  };
 
   const backendUser = useAppSelector(selectUser);
   const exists = useAppSelector(selectUserExists);
@@ -124,7 +141,7 @@ export default function EditProfileScreen() {
       }
       setSaved(true);
       // Give the user a beat to see the confirmation, then return.
-      setTimeout(() => router.back(), 600);
+      setTimeout(navigateBack, 600);
     } catch {
       // Error text is surfaced via `selectUserError` below.
     }
@@ -214,7 +231,7 @@ export default function EditProfileScreen() {
               onPress={handleSave}
               disabled={loading}
             />
-            <Button title="Cancel" variant="outline" onPress={() => router.back()} disabled={loading} />
+            <Button title="Cancel" variant="outline" onPress={navigateBack} disabled={loading} />
           </Layout>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -1,4 +1,4 @@
-package com.lycheetech.moving
+package com.lycheemove.user
 
 import android.os.Build
 import android.os.Bundle

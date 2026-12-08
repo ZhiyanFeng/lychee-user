@@ -1,15 +1,15 @@
 import '../../global.css';
 import { useEffect } from 'react';
-import { Slot } from 'expo-router';
+import { Slot, useRouter } from 'expo-router';
 import { Provider } from 'react-redux';
-import GooglePlacesSDK from 'react-native-google-places-sdk';
 import { Inspector, InspectorDevMenu } from 'react-native-dev-inspector';
+import * as Notifications from 'expo-notifications';
 import { store, useAppDispatch, useAppSelector } from '../store';
 import { AuthProvider, useAuth } from '../contexts';
-import { GOOGLE_PLACES_API_KEY } from '../constants';
 import { fetchServices } from '../store/slices/servicesSlice';
 import { fetchUser, clearUser, selectUser } from '../store/slices/userSlice';
 import { fetchOpenRequests, clearOpenRequests } from '../store/slices/openRequestSlice';
+import { registerPushToken, addPushTokenRotationListener } from '../services/notificationService';
 
 /**
  * Prefetches small, global, rarely-changing "lookup"/reference data (moving
@@ -88,22 +88,72 @@ function OpenRequestSync() {
   return null;
 }
 
-export default function RootLayout() {
-  useEffect(() => {
-    // Must be initialized exactly once before any fetchPredictions/
-    // fetchPlaceByID call — the native Places SDK (unlike the old REST-based
-    // autocomplete library) attaches this app's package name/bundle ID +
-    // signing certificate to every request, so the API key can safely be
-    // restricted to "Android apps"/"iOS apps" in Google Cloud Console.
-    GooglePlacesSDK.initialize(GOOGLE_PLACES_API_KEY);
-  }, []);
+/**
+ * Registers this device's push token with the backend whenever Firebase
+ * reports a signed-in user — covers both a fresh login and an existing
+ * session restoring on cold start (same `user` transition `UserSync` reacts
+ * to). Also subscribes to OS-level token rotation for as long as `user` is
+ * truthy, so a token the OS silently swaps in the background gets
+ * re-registered instead of going stale; the listener is torn down on
+ * sign-out so no rotation handler lingers for a logged-out device.
+ *
+ * Does NOT handle unregistration on logout — that happens synchronously
+ * inside `AuthContext.signOut` itself (before the Firebase session is
+ * cleared, so the DELETE call is still made while the user's auth
+ * credentials are still valid).
+ */
+function PushNotificationSync() {
+  const { user } = useAuth();
 
+  useEffect(() => {
+    if (!user) return;
+
+    registerPushToken();
+
+    const subscription = addPushTokenRotationListener();
+    return () => subscription.remove();
+  }, [user]);
+
+  return null;
+}
+
+/**
+ * Handles taps on a delivered push notification (from the background, or
+ * from a cold start where the tap itself launched the app) by deep-linking
+ * into the relevant in-app screen via Expo Router. Currently only handles
+ * `NEW_BID_RECEIVED` (routes to the bids/offers feed for that RFQ); unknown
+ * `data.type` values are ignored so this never throws on a notification
+ * shape it doesn't recognize yet.
+ */
+function NotificationTapHandler() {
+  const router = useRouter();
+
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as
+        | { type?: string; rfqId?: string }
+        | undefined;
+
+      if (data?.type === 'NEW_BID_RECEIVED' && data.rfqId) {
+        router.push({ pathname: '/moving-request/bids', params: { rfqId: data.rfqId } });
+      }
+    });
+
+    return () => subscription.remove();
+  }, [router]);
+
+  return null;
+}
+
+export default function RootLayout() {
   return (
     <Provider store={store}>
       <AuthProvider>
         <LookupDataPrefetcher />
         <UserSync />
         <OpenRequestSync />
+        <PushNotificationSync />
+        <NotificationTapHandler />
         {__DEV__ ? (
           // Tap any on-screen component to jump straight to its source file
           // in WebStorm (configured in metro.config.js). InspectorDevMenu

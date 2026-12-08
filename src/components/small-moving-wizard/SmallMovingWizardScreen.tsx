@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Container, Layout, Button, Text, formatMoveScopeLabel } from '../ui';
 import type { GooglePlaceSelection, MoveScopeOption } from '../ui';
 import { useColors } from '../../hooks/useColors';
+import { useAuth } from '../../hooks';
 import { BookingHeader, Step1Locations, Step2Schedule } from '../booking-wizard';
 import { Step1MoveType } from './Step1MoveType';
 import { Step3PhotoUpload } from './Step3PhotoUpload';
@@ -100,6 +101,7 @@ export function SmallMovingWizardScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { serviceId: serviceIdParam } = useLocalSearchParams<{ serviceId?: string }>();
+  const { user: firebaseUser } = useAuth();
   const backendUser = useAppSelector(selectUser);
   const userExists = useAppSelector(selectUserExists);
   const savedDraft = useAppSelector(selectSmallMovingDraft);
@@ -341,9 +343,34 @@ export function SmallMovingWizardScreen() {
   // resume point to Step 5 (Review & Submit) so navigating back always
   // lands the user ready to tap "Submit RFQ" again, instead of restarting
   // the wizard from Step 1.
+  const returnToWizardPath = `/moving-request/small-moving?serviceId=${serviceIdParam ?? ''}`;
+
   const handleCreateProfile = () => {
     persistDraftToStore(5);
-    router.push('/profile/edit');
+    // Pass this exact route (with its `serviceId`) as `returnTo` rather
+    // than relying on `router.back()` from `/profile/edit` — with two
+    // separate wizards sharing similarly-named steps ("Pickup & Route"
+    // appears in both), an ambiguous/stale back-stack entry could land the
+    // user on the wrong wizard or a blank step instead of resuming here.
+    router.push({
+      pathname: '/profile/edit',
+      params: { returnTo: returnToWizardPath },
+    } as any);
+  };
+
+  // Navigates to Sign Up for a guest (no Firebase account at all) who tries
+  // to submit — this is a step *before* `handleCreateProfile` above, since
+  // there's no backend `users` row to even check without a signed-in
+  // Firebase user. Same draft-snapshot + `returnTo` mechanism: after
+  // registering, `register.tsx` sends them straight back here (Step 5),
+  // where tapping "Submit RFQ" again naturally falls through to the
+  // profile-completion gate if they still don't have a `users` row.
+  const handleRegister = () => {
+    persistDraftToStore(5);
+    router.push({
+      pathname: '/(auth)/register',
+      params: { returnTo: returnToWizardPath },
+    } as any);
   };
 
   const handleSubmit = async () => {
@@ -355,6 +382,17 @@ export function SmallMovingWizardScreen() {
     if (!isFutureDate(moveDate)) {
       setFormError("Please select a move date in the future — today's date can't be used.");
       setStep(3);
+      return;
+    }
+
+    // Require a Firebase account before anything else — this wizard is
+    // browsable as a guest, but there's nothing to check/create a `users`
+    // row against without one. Checked ahead of the profile-completion gate
+    // below, since `userExists` is meaningless (and `fetchUser()` would
+    // just fail unauthenticated) for a signed-out visitor.
+    if (!firebaseUser) {
+      setFormError('Please create an account before submitting a move request.');
+      handleRegister(); // persists the draft before navigating away
       return;
     }
 
@@ -426,6 +464,7 @@ export function SmallMovingWizardScreen() {
     }
   };
 
+  const needsAuth = !firebaseUser;
   const needsProfile = userExists === false;
 
   return (
@@ -529,6 +568,7 @@ export function SmallMovingWizardScreen() {
                 photos={photos}
                 submitError={submitError}
                 needsProfile={needsProfile}
+                needsAuth={needsAuth}
                 onEditMoveType={() => setStep(1)}
                 onEditAddresses={() => setStep(2)}
                 onEditSchedule={() => setStep(3)}
@@ -565,6 +605,8 @@ export function SmallMovingWizardScreen() {
               onPress={handleNext}
               disabled={step === 4 && isUploading}
             />
+          ) : needsAuth ? (
+            <Button title="Create Account" onPress={handleRegister} />
           ) : needsProfile ? (
             <Button title="Create Profile" onPress={handleCreateProfile} />
           ) : (

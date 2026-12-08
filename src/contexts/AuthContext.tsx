@@ -1,8 +1,18 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { FirebaseAuthTypes } from '@react-native-firebase/auth';
+import {
+  FirebaseAuthTypes,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithCredential,
+  signOut as firebaseSignOut,
+  sendPasswordResetEmail,
+  getIdToken,
+} from '@react-native-firebase/auth';
 import { firebaseAuth, GoogleAuthProvider } from '../config/firebase';
 import { signIn as credentialManagerSignIn, GoogleCredential } from 'react-native-credentials-manager';
 import { GOOGLE_WEB_CLIENT_ID } from '../constants';
+import { unregisterPushToken } from '../services/notificationService';
 
 interface AuthContextType {
   user: FirebaseAuthTypes.User | null;
@@ -26,7 +36,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   useEffect(() => {
     // Listen for authentication state changes
-    const unsubscribe = firebaseAuth.onAuthStateChanged((user) => {
+    const unsubscribe = onAuthStateChanged(firebaseAuth, (user) => {
       setUser(user);
       setLoading(false);
     });
@@ -37,7 +47,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const signIn = async (email: string, password: string) => {
     try {
-      await firebaseAuth.signInWithEmailAndPassword(email, password);
+      await signInWithEmailAndPassword(firebaseAuth, email, password);
     } catch (error: any) {
       throw new Error(error.message || 'Failed to sign in');
     }
@@ -45,7 +55,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const signUp = async (email: string, password: string) => {
     try {
-      await firebaseAuth.createUserWithEmailAndPassword(email, password);
+      await createUserWithEmailAndPassword(firebaseAuth, email, password);
     } catch (error: any) {
       throw new Error(error.message || 'Failed to create account');
     }
@@ -69,10 +79,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       const googleCredential = GoogleAuthProvider.credential(credential.idToken);
       console.log('[GoogleSignIn] exchanging idToken with Firebase...');
-      const userCredential = await firebaseAuth.signInWithCredential(googleCredential);
+      const userCredential = await signInWithCredential(firebaseAuth, googleCredential);
       console.log('[GoogleSignIn] Firebase sign-in succeeded, uid:', userCredential.user.uid);
 
-      const token = await userCredential.user.getIdToken();
+      const token = await getIdToken(userCredential.user);
       console.log("--- COPY THIS FOR POSTMAN ---");
       console.log(token);
       console.log("-----------------------------");
@@ -93,7 +103,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const signOut = async () => {
     try {
-      await firebaseAuth.signOut();
+      // Must happen BEFORE firebaseSignOut(firebaseAuth) — the DELETE request this
+      // makes needs a still-valid Firebase ID token (attached by
+      // apiService's request interceptor) to identify which device/user's
+      // token to remove. Swallows its own errors internally, so it never
+      // blocks sign-out.
+      await unregisterPushToken();
+      await firebaseSignOut(firebaseAuth);
     } catch (error: any) {
       throw new Error(error.message || 'Failed to sign out');
     }
@@ -101,7 +117,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const resetPassword = async (email: string) => {
     try {
-      await firebaseAuth.sendPasswordResetEmail(email);
+      await sendPasswordResetEmail(firebaseAuth, email);
     } catch (error: any) {
       throw new Error(error.message || 'Failed to send password reset email');
     }

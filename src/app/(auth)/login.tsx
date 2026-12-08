@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
-import { useRouter, Link } from 'expo-router';
+import { useRouter, useLocalSearchParams, Link } from 'expo-router';
 import { Container, Button, Input, Layout } from '../../components/ui';
 import { Text as CustomText } from '../../components/ui/text';
 import { useColors } from '../../hooks/useColors';
@@ -11,6 +11,7 @@ export default function LoginScreen() {
   const router = useRouter();
   const colors = useColors();
   const { signIn, signInWithGoogle } = useAuth();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -28,7 +29,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await signIn(email, password);
-      router.replace('/(app)');
+      router.replace((returnTo as any) || '/(app)');
     } catch (err: any) {
       setError(err.message || 'Failed to sign in');
     } finally {
@@ -41,7 +42,7 @@ export default function LoginScreen() {
     setGoogleLoading(true);
     try {
       await signInWithGoogle();
-      router.replace('/(app)');
+      router.replace((returnTo as any) || '/(app)');
     } catch (err: any) {
       setError(err.message || 'Failed to sign in with Google');
     } finally {
@@ -134,7 +135,13 @@ export default function LoginScreen() {
               <Text style={{ color: colors.text }}>
                 Don't have an account?{' '}
               </Text>
-              <Link href="/(auth)/register" asChild>
+              <Link
+                href={{
+                  pathname: '/(auth)/register',
+                  params: returnTo ? { returnTo } : undefined,
+                }}
+                asChild
+              >
                 <Text style={[styles.registerLink, { color: colors.primary }]}>
                   Sign Up
                 </Text>

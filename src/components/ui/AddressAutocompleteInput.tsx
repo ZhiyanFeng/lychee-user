@@ -8,10 +8,12 @@ import {
   Pressable,
   ActivityIndicator,
 } from 'react-native';
-import GooglePlacesSDK, {
-  PLACE_FIELDS,
-  type PlacePrediction,
-} from 'react-native-google-places-sdk';
+import {
+  fetchPlacePredictions,
+  fetchPlaceDetails,
+  startNewPlacesSession,
+  type PlaceAutocompletePrediction,
+} from '../../services/placesService';
 import { useTheme } from '../../hooks';
 import { FONT_SIZES, SPACING } from '../../constants';
 
@@ -42,37 +44,31 @@ export interface GooglePlaceSelection {
 }
 
 interface AddressComponentLike {
-  name?: string;
-  shortName?: string;
+  longText?: string;
+  shortText?: string;
   types: string[];
 }
 
-// Parses the SDK's `addressComponents` array into the discrete fields the
-// backend needs for tax/dispatch logic (postal_code, city, state_province,
-// country), rather than storing only the opaque `formattedAddress` blob.
+// Parses the Places API (New) `addressComponents` array into the discrete
+// fields the backend needs for tax/dispatch logic (postal_code, city,
+// state_province, country), rather than storing only the opaque
+// `formattedAddress` blob.
 function parseAddressComponents(components: AddressComponentLike[] | null = []) {
   const findByType = (type: string) =>
     (components ?? []).find((c) => c.types?.includes(type));
 
-  const streetNumber = findByType('street_number')?.name;
-  const route = findByType('route')?.name;
+  const streetNumber = findByType('street_number')?.longText;
+  const route = findByType('route')?.longText;
   const streetAddress = [streetNumber, route].filter(Boolean).join(' ') || undefined;
 
   return {
-    postalCode: findByType('postal_code')?.name,
-    city: findByType('locality')?.name ?? findByType('postal_town')?.name,
-    stateProvince: findByType('administrative_area_level_1')?.name,
-    country: findByType('country')?.name,
+    postalCode: findByType('postal_code')?.longText,
+    city: findByType('locality')?.longText ?? findByType('postal_town')?.longText,
+    stateProvince: findByType('administrative_area_level_1')?.longText,
+    country: findByType('country')?.longText,
     streetAddress,
   };
 }
-
-const DETAIL_FIELDS = [
-  PLACE_FIELDS.PLACE_ID,
-  PLACE_FIELDS.FORMATTED_ADDRESS,
-  PLACE_FIELDS.COORDINATE,
-  PLACE_FIELDS.ADDRESS_COMPONENTS,
-];
 
 interface AddressAutocompleteInputProps {
   label: string;
@@ -97,11 +93,11 @@ interface AddressAutocompleteInputProps {
 
 /**
  * Google Places–backed address input used by the moving-request wizard's
- * "from"/"to" address fields. Built on the native `react-native-google-places-sdk`
- * (Places SDK for Android/iOS) rather than a raw REST call, so the API key
- * can be restricted to "Android apps"/"iOS apps" in Google Cloud Console
- * (the SDK attaches this app's package name/bundle ID + signing certificate
- * to every request — see `GooglePlacesSDK.initialize()` in `app/_layout.tsx`).
+ * "from"/"to" address fields. Calls the "Places API (New)" REST endpoints
+ * (`places.googleapis.com/v1`) directly via `src/services/placesService.ts`,
+ * rather than the native `react-native-google-places-sdk`, since that
+ * wrapper only supports the legacy Places Autocomplete/Details APIs. See
+ * `placesService.ts` for the API-key restriction tradeoffs this implies.
  */
 export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> = ({
   label,
@@ -112,7 +108,7 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
 }) => {
   const { colors } = useTheme();
   const [text, setText] = React.useState(value ?? '');
-  const [predictions, setPredictions] = React.useState<PlacePrediction[]>([]);
+  const [predictions, setPredictions] = React.useState<PlaceAutocompletePrediction[]>([]);
   const [showDropdown, setShowDropdown] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [apiError, setApiError] = React.useState<string | null>(null);
@@ -130,17 +126,17 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
     }
     setLoading(true);
     try {
-      const results = await GooglePlacesSDK.fetchPredictions(query);
+      const results = await fetchPlacePredictions(query);
       setPredictions(results);
       setShowDropdown(results.length > 0);
       setApiError(null);
     } catch (error: any) {
-      console.warn('Google Places SDK fetchPredictions error:', error);
+      console.warn('Places API (New) fetchPlacePredictions error:', error);
       const message = String(error?.message ?? error);
-      if (message.match(/API_KEY|REQUEST_DENIED|not authorized|NOT_INITIALIZED/i)) {
+      if (message.match(/API_KEY|PERMISSION_DENIED|not authorized|NOT_INITIALIZED/i)) {
         setApiError(
           'Address search is misconfigured (API key rejected by Google — check ' +
-            'Android/iOS app restrictions + SHA-1/bundle ID in Google Cloud Console).'
+            'the Places API (New) key restrictions in Google Cloud Console).'
         );
       } else {
         setApiError('Address search is temporarily unavailable. You can still type the address manually.');
@@ -158,30 +154,28 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
     debounceRef.current = setTimeout(() => runPrediction(newText), 300);
   };
 
-  const handleSelectPrediction = async (prediction: PlacePrediction) => {
+  const handleSelectPrediction = async (prediction: PlaceAutocompletePrediction) => {
     setShowDropdown(false);
     setText(prediction.description);
     setLoading(true);
     try {
-      const place = await GooglePlacesSDK.fetchPlaceByID(prediction.placeID, DETAIL_FIELDS);
-      if (!place.coordinate || !place.placeID) {
-        console.warn('Google Places SDK: missing coordinate/placeID for selection', place);
+      const place = await fetchPlaceDetails(prediction.placeId);
+      if (!place.latitude || !place.longitude || !place.placeId) {
+        console.warn('Places API (New): missing coordinate/placeId for selection', place);
         return;
       }
-      const parsed = parseAddressComponents(
-        place.addressComponents as unknown as AddressComponentLike[] | null
-      );
+      const parsed = parseAddressComponents(place.addressComponents);
       onSelectPlace({
-        googlePlaceId: place.placeID,
+        googlePlaceId: place.placeId,
         formattedAddress: place.formattedAddress || prediction.description,
-        latitude: place.coordinate.latitude,
-        longitude: place.coordinate.longitude,
+        latitude: place.latitude,
+        longitude: place.longitude,
         ...parsed,
       });
       setApiError(null);
-      GooglePlacesSDK.startNewSession();
+      startNewPlacesSession();
     } catch (error: any) {
-      console.warn('Google Places SDK fetchPlaceByID error:', error);
+      console.warn('Places API (New) fetchPlaceDetails error:', error);
       setApiError('Could not resolve the selected address. Please try again.');
     } finally {
       setLoading(false);
@@ -230,7 +224,7 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
           <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>
             {predictions.map((item) => (
               <Pressable
-                key={item.placeID}
+                key={item.placeId}
                 style={[styles.row, { borderBottomColor: colors.border }]}
                 onPress={() => handleSelectPrediction(item)}
               >

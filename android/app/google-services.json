@@ -1,41 +1,41 @@
 {
   "project_info": {
-    "project_number": "421396089888",
-    "project_id": "lycheetech-moving",
-    "storage_bucket": "lycheetech-moving.firebasestorage.app"
+    "project_number": "189604015221",
+    "project_id": "lychee-moving-platform",
+    "storage_bucket": "lychee-moving-platform.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:421396089888:android:009648bea2d890d47b8045",
+        "mobilesdk_app_id": "1:189604015221:android:14ec7b3d547680d2bedc3c",
         "android_client_info": {
-          "package_name": "com.lycheetech.moving"
+          "package_name": "com.lycheemove.user"
         }
       },
       "oauth_client": [
         {
-          "client_id": "421396089888-76q98t5rkoo42k2a4tc0mrod0pdtq61l.apps.googleusercontent.com",
+          "client_id": "189604015221-n67snve1n7bf3hf2s55f1s50n0djd8s7.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.lycheetech.moving",
+            "package_name": "com.lycheemove.user",
             "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
           }
         },
         {
-          "client_id": "421396089888-pjujm9ns7dervsss2mdcgtpbqgrtp3nu.apps.googleusercontent.com",
+          "client_id": "189604015221-8tn5thui260p0qkf9qd2mkv7mejha6qb.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyAGiY2ytKWEYg41IM8xmFgjAKPkR3Plva8"
+          "current_key": "AIzaSyBcRYhjzYo0EcY8soJjHKREWYQQ5NiV2-Q"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "421396089888-pjujm9ns7dervsss2mdcgtpbqgrtp3nu.apps.googleusercontent.com",
+              "client_id": "189604015221-8tn5thui260p0qkf9qd2mkv7mejha6qb.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

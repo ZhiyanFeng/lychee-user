@@ -24,6 +24,10 @@ interface Step4ReviewSubmitProps {
    * Profile" in the wizard's sticky bottom footer (see
    * `SmallMovingWizardScreen`). */
   needsProfile: boolean;
+  /** True when there's no signed-in Firebase user at all (guest browsing
+   * the wizard) — takes priority over `needsProfile` in the banner below,
+   * since there's nothing to check/create a `users` row against yet. */
+  needsAuth: boolean;
   onEditMoveType: () => void;
   onEditAddresses: () => void;
   onEditSchedule: () => void;
@@ -52,6 +56,7 @@ export function Step4ReviewSubmit({
   photos,
   submitError,
   needsProfile,
+  needsAuth,
   onEditMoveType,
   onEditAddresses,
   onEditSchedule,
@@ -151,7 +156,17 @@ export function Step4ReviewSubmit({
         )}
       </View>
 
-      {needsProfile ? (
+      {needsAuth ? (
+        <View style={[styles.banner, { borderColor: '#FF9500', backgroundColor: '#FF95001A' }]}>
+          <Text variant="body" style={[styles.bannerTitle, { color: '#FF9500' }]}>
+            ⚠️ Create an account first
+          </Text>
+          <Text variant="caption" style={{ color: colors.text, opacity: 0.8 }}>
+            You'll need an account so movers can get back to you about
+            quotes. Sign up, then come back here to submit.
+          </Text>
+        </View>
+      ) : needsProfile ? (
         <View style={[styles.banner, { borderColor: '#FF9500', backgroundColor: '#FF95001A' }]}>
           <Text variant="body" style={[styles.bannerTitle, { color: '#FF9500' }]}>
             ⚠️ Complete your profile first
