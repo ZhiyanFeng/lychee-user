@@ -3,10 +3,11 @@ import { TypedUseSelectorHook, useDispatch, useSelector } from 'react-redux';
 import userReducer from './slices/userSlice';
 import servicesReducer from './slices/servicesSlice';
 import movingRequestReducer from './slices/movingRequestSlice';
-import smallMovingRequestReducer from './slices/smallMovingRequestSlice';
-import moveScopesReducer from './slices/moveScopesSlice';
+import rfqLookupsReducer from './slices/rfqLookupsSlice';
 import openRequestReducer from './slices/openRequestSlice';
 import bidReducer from './slices/bidSlice';
+import reviewReducer from './slices/reviewSlice';
+import moverReducer from './slices/moverSlice';
 
 // Reactotron must be configured (src/config/reactotron.ts, imported from
 // index.ts) *before* this module runs, so its enhancer exists in time to be
@@ -20,10 +21,11 @@ export const store = configureStore({
     user: userReducer,
     services: servicesReducer,
     movingRequest: movingRequestReducer,
-    smallMovingRequest: smallMovingRequestReducer,
-    moveScopes: moveScopesReducer,
+    rfqLookups: rfqLookupsReducer,
     openRequest: openRequestReducer,
     bid: bidReducer,
+    review: reviewReducer,
+    mover: moverReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({

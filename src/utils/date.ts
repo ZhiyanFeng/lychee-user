@@ -72,6 +72,44 @@ export function formatDisplayDate(value: string, fallback = 'Select Move Date'):
   });
 }
 
+/**
+ * Whole calendar days between today and the given 'YYYY-MM-DD' string
+ * (negative for past dates, `0` for today). Returns `null` for
+ * empty/malformed input. Used by the Home feed to distinguish "Moving Day"
+ * (0) from "Upcoming Move" (>0) for a `CONFIRMED` booking.
+ */
+export function daysUntil(value: string, referenceDate: Date = new Date()): number | null {
+  const date = fromISODate(value);
+  if (!date) return null;
+  const msPerDay = 24 * 60 * 60 * 1000;
+  return Math.round(
+    (startOfDay(date).getTime() - startOfDay(referenceDate).getTime()) / msPerDay
+  );
+}
+
+/** True only if the given 'YYYY-MM-DD' string is today's local date. */
+export function isToday(value: string, referenceDate: Date = new Date()): boolean {
+  return daysUntil(value, referenceDate) === 0;
+}
+
+/**
+ * Short countdown label for an upcoming `CONFIRMED` booking's move date,
+ * e.g. `"Tomorrow \u2022 Thu, Dec 14"` or `"In 4 days \u2022 Thu, Dec 14"`.
+ * Returns an empty string for empty/malformed input.
+ */
+export function formatCountdownLabel(value: string, referenceDate: Date = new Date()): string {
+  const days = daysUntil(value, referenceDate);
+  const date = fromISODate(value);
+  if (days === null || !date) return '';
+  const shortDate = date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+  const countdown = days === 1 ? 'Tomorrow' : `In ${days} days`;
+  return `${countdown} \u2022 ${shortDate}`;
+}
+
 export const WEEKDAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 export interface CalendarDay {

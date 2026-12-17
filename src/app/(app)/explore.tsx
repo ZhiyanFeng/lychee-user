@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Container, Text, Layout } from '../../components/ui';
@@ -7,11 +7,14 @@ import { useColors } from '../../hooks/useColors';
 import { spacing } from '../../../themes';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchServices, selectServices, MovingService } from '../../store/slices/servicesSlice';
-import { fetchMoveScopes } from '../../store/slices/moveScopesSlice';
+import { fetchRfqLookups } from '../../store/slices/rfqLookupsSlice';
 import {
   resetMovingRequest,
   setServiceId,
-  selectWizardStep,
+  setActiveWizard,
+  selectActiveWizard,
+  selectHasDraftData,
+  type ActiveWizard,
 } from '../../store/slices/movingRequestSlice';
 
 // Local icon lookup keyed by `moving_services.code`, since the backend row
@@ -31,53 +34,98 @@ const SERVICE_ROUTES: Record<string, string> = {
   SMALL_MOVING: '/moving-request/small-moving',
 };
 
-// Services whose wizard manages its own local form state (not
-// `movingRequestSlice`) — e.g. `SmallMovingWizardScreen`'s flat
-// street/unit/city/province/postalCode addresses are a different shape
-// than that slice's Google-Places-derived `AddressDetails`. These just
-// receive the chosen `serviceId` via the route's query params instead.
-const SERVICES_USING_REDUX_DRAFT = new Set(['RESIDENTIAL_MOVING']);
+// Both wizards share one `movingRequestSlice` draft — this maps each
+// service code to the `ActiveWizard` tag it owns (see
+// `movingRequestSlice.ActiveWizard`), so only one wizard's in-progress
+// state can be "live" in Redux at a time.
+const SERVICE_WIZARDS: Record<string, Exclude<ActiveWizard, null>> = {
+  RESIDENTIAL_MOVING: 'residential',
+  SMALL_MOVING: 'smallMoving',
+};
 
 export default function ExploreScreen() {
   const colors = useColors();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const services = useAppSelector(selectServices);
-  const wizardStep = useAppSelector(selectWizardStep);
+  const activeWizard = useAppSelector(selectActiveWizard);
+  const hasDraftData = useAppSelector(selectHasDraftData);
   const { loading, error } = useAppSelector((state) => state.services);
 
   useEffect(() => {
     dispatch(fetchServices());
-    // Pre-warms move scopes so they're already loaded by the time the
-    // user reaches the moving-request wizard (thunk's `condition` guard
-    // makes this a no-op if already fetched/in flight).
-    dispatch(fetchMoveScopes());
+    // Pre-warms the "create RFQ" wizard lookups (propertyTypes/parkingTypes/
+    // geography) so they're already loaded by the time the user reaches the
+    // moving-request wizard (thunk's `condition` guard makes this a no-op
+    // if already fetched/in flight).
+    dispatch(fetchRfqLookups());
   }, [dispatch]);
+
+  // Shared by both branches of `handleServicePress` below: stores which
+  // service/wizard was picked and navigates to its route. Pulled out so
+  // the "discard draft?" confirmation can delay this exact sequence until
+  // the user confirms, instead of duplicating it in both the confirm and
+  // no-op-reset paths. `shouldReset` is false when resuming the same
+  // in-progress wizard, so its draft survives the round trip.
+  const proceedToService = (
+    service: MovingService,
+    wizard?: Exclude<ActiveWizard, null>,
+    shouldReset?: boolean
+  ) => {
+    const route = SERVICE_ROUTES[service.code];
+    if (wizard) {
+      if (shouldReset) {
+        dispatch(resetMovingRequest());
+      }
+      // Record which service/wizard the user picked so movingRequestSlice
+      // already has it by the time they reach the moving-request screen.
+      // The backend's createRfq contract expects a numeric serviceId.
+      dispatch(setServiceId(Number(service.id)));
+      dispatch(setActiveWizard(wizard));
+    }
+    router.push({ pathname: route, params: { serviceId: String(service.id) } } as any);
+  };
 
   const handleServicePress = (service: MovingService) => {
     const route = SERVICE_ROUTES[service.code];
     if (!route) return;
-    if (SERVICES_USING_REDUX_DRAFT.has(service.code)) {
-      // Only wipe movingRequestSlice if there's nothing worth resuming
-      // (wizardStep === 1 means either a never-started or already-
-      // submitted draft — submitting already calls `resetMovingRequest`
-      // itself). Unconditionally resetting here used to destroy an
-      // in-progress draft any time the user was bounced back to Explore
-      // mid-wizard — e.g. returning from the Step 3 "Create Profile"
-      // detour — and then re-tapped this tile to resume: they'd land back
-      // on a blank Step 1 instead of their pinned Step 3 review.
-      if (wizardStep === 1) {
-        dispatch(resetMovingRequest());
+    const wizard = SERVICE_WIZARDS[service.code];
+    if (wizard) {
+      // Only one wizard's draft can be resumable at a time once they share
+      // one Redux tree. Reset only when the tapped service belongs to a
+      // *different* wizard than whatever draft is currently stored — its
+      // fields would otherwise leak into this wizard's submit payload.
+      // Tapping the *same* service never resets (and never prompts),
+      // regardless of `wizardStep`, so returning from a mid-wizard detour
+      // (e.g. the "Create Profile" step, or backing out to Explore and
+      // tapping back in) resumes exactly where the user left off instead
+      // of landing back on a blank Step 1. An already-submitted draft is
+      // never an issue here since submitting already calls
+      // `resetMovingRequest` itself.
+      const needsReset = activeWizard !== wizard;
+      if (needsReset && hasDraftData) {
+        // The user has actually typed/selected something into the current
+        // draft — confirm before silently wiping it out from underneath
+        // them, rather than losing their in-progress input.
+        Alert.alert(
+          'Discard your in-progress request?',
+          "You've already entered some details for your current move request. Switching services will discard that input.",
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Discard',
+              style: 'destructive',
+              onPress: () => proceedToService(service, wizard, true),
+            },
+          ]
+        );
+        return;
       }
-      // Record which service the user picked so movingRequestSlice already
-      // has it by the time they reach the moving-request screen. The
-      // backend's createRfq contract expects a numeric serviceId.
-      dispatch(setServiceId(Number(service.id)));
-      router.push(route as any);
+      proceedToService(service, wizard, needsReset);
       return;
     }
-    // Other wizards (e.g. Small Moving) keep their own local draft state —
-    // just hand off which service was picked via the route's params.
+    // Other wizards (not yet wired to a shared draft) just get handed off
+    // which service was picked via the route's params.
     router.push({ pathname: route, params: { serviceId: String(service.id) } } as any);
   };
 

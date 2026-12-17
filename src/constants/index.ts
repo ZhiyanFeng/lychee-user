@@ -70,7 +70,18 @@ export const API_ENDPOINTS = {
   // uploads the raw bytes directly to S3 (never through this backend), then
   // only sends the resulting `s3ObjectKeys` as part of the final RFQS POST.
   MEDIA_PRESIGN: '/media/presign',
-  MOVE_SCOPES: '/move-scopes',
+  // Aggregator endpoint called once to bootstrap the "create RFQ" wizard —
+  // bundles `movingServices[]`, `propertyTypes[]` (replaces the old,
+  // removed `/move-scopes` lookup), `parkingTypes[]`, and the full
+  // Country→Subdivision→MetroArea→SubArea `geography[]` tree in one round
+  // trip. `SUB_AREAS` stays a separate, dependent lookup (filtered by
+  // `metroAreaId`) since its results depend on a choice made later in the
+  // wizard.
+  RFQ_LOOKUPS: '/rfqs/lookups',
+  // Dependent lookup — called with `?metroAreaId=` once the user has
+  // narrowed down to a specific metro area in the (future) geography
+  // picker, matching `RFQ_LOOKUPS`'s nested tree.
+  SUB_AREAS: '/sub-areas',
   // Open (in-progress/unconfirmed) requests for a given backend user — an
   // RFQ that's been submitted but hasn't been completed/canceled yet
   // (`status: "OPEN"`). userId is the backend `users.id` (NOT the Firebase
@@ -79,11 +90,33 @@ export const API_ENDPOINTS = {
   // All bids (quotes) submitted by movers against a given RFQ —
   // `@GetMapping("/rfq/{rfqId}")` on the backend's bid controller.
   BIDS_FOR_RFQ: (rfqId: string) => `bids/rfq/${rfqId}`,
+  // A single bid's full detail — `@GetMapping("/{id}")` on the backend's
+  // bid controller. Powers the customer's full (non-truncated) bid detail
+  // view, reached from the "compare bids" feed.
+  BID_BY_ID: (id: string) => `bids/${id}`,
   // Push notification device-token registration. POST registers/updates the
   // caller's current device token (Authorization header identifies the
   // `USER`); DELETE removes it on logout so the device stops receiving
   // alerts for an account that's no longer signed in on it.
   NOTIFICATION_DEVICES: '/notifications/devices',
+  // Fixed, migration-seeded attribute tags a review can attach (e.g. "On
+  // Time", "Damaged Item") — `@GetMapping` on the backend's
+  // ReviewTagController. Public endpoint, no auth required.
+  REVIEW_TAGS: '/review-tags',
+  // Submits the one-and-only review for a `COMPLETED` move — backend
+  // verifies the caller is that move's customer. 409/400 if already
+  // reviewed or the move isn't completed yet.
+  MOVE_REVIEW: (moveId: string) => `/moves/${moveId}/review`,
+  // Paginated, public reviews for a mover's profile (Spring Data `Page<T>`
+  // response) — `@GetMapping("/{moverId}/reviews")`.
+  MOVER_REVIEWS: (moverId: string) => `/movers/${moverId}/reviews`,
+  // Average rating + per-star histogram + top attribute tags for a mover's
+  // profile header — `@GetMapping("/{moverId}/rating-summary")`.
+  MOVER_RATING_SUMMARY: (moverId: string) => `/movers/${moverId}/rating-summary`,
+  // A mover's public profile (company name, self-description, service
+  // areas, etc) — `@GetMapping("/{id}")` on the backend's mover
+  // controller. Public endpoint, no auth required.
+  MOVER_BY_ID: (id: string) => `/movers/${id}`,
 } as const;
 
 // Theme colors

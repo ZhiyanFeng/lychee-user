@@ -18,7 +18,11 @@ export default function MovingRequestLayout() {
       */}
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="small-moving" options={{ headerShown: false }} />
-      <Stack.Screen name="bids" options={{ title: 'Bidding Feed' }} />
+      {/*
+        No "bids" screen here anymore — the bidding feed now only lives in
+        the Bookings tab ((app)/bookings.tsx), which keeps the bottom tab
+        bar visible instead of hiding it like this Stack does.
+      */}
     </Stack>
   );
 }

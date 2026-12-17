@@ -2,6 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useTheme } from '../../hooks';
 import { SPACING, FONT_SIZES } from '../../constants';
+import { formatBidTotal } from '../../utils/bid';
+import { BidStatusBadge, BidBreakdown } from '../bids';
+import { StarRating } from '../reviews';
+import { BidTruck, BidLineItem } from '../../store/slices/bidSlice';
+import { useAppDispatch, useAppSelector } from '../../store';
+import { fetchRatingSummary, selectRatingSummaryForMover } from '../../store/slices/reviewSlice';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -9,21 +15,25 @@ import { SPACING, FONT_SIZES } from '../../constants';
 
 /**
  * A single mover's quote on the active moving request — mirrors a bid
- * returned by `GET /rfq/{rfqId}` (see `store/slices/bidSlice`).
+ * returned by `GET /bids/rfq/{rfqId}` (see `store/slices/bidSlice`).
  */
 export interface Bid {
   id: string;
   moverId: string;
   moverName: string;
   rfqId: string;
-  /** "PENDING" | "ACCEPTED" | "DECLINED" (backend-defined, open string). */
+  /** Backend-defined, open string (e.g. "PENDING"/"ACCEPTED"/"REJECTED"/
+   * "WITHDRAWN") — new values can appear without a client update. */
   status: string;
   /** "FIXED" = flat job price; "HOURLY" = rate per hour (see `minHours`). */
   pricingType: 'FIXED' | 'HOURLY';
   price: number;
   /** Only meaningful when `pricingType === 'HOURLY'`. */
   minHours: number;
+  crewSize: number;
   details: string;
+  trucks: BidTruck[];
+  lineItems: BidLineItem[];
   createdAt: string | null;
 }
 
@@ -49,6 +59,12 @@ interface ActiveRequestBiddingFeedProps {
   error?: string | null;
   onAcceptBid?: (bid: Bid) => void;
   onDeclineBid?: (bid: Bid) => void;
+  /** Navigates to the full (non-truncated) bid detail screen — omit to
+   * hide the "View full detail" link on each card. */
+  onViewBidDetail?: (bid: Bid) => void;
+  /** Navigates to the mover's full reviews list — omit to hide the
+   * tappable rating row on each card. */
+  onViewMoverReviews?: (bid: Bid) => void;
 }
 
 
@@ -60,36 +76,82 @@ interface BidCardProps {
   bid: Bid;
   onAccept: () => void;
   onDecline: () => void;
+  onViewDetail?: () => void;
+  onViewMoverReviews?: () => void;
 }
 
-/** "$450" for FIXED, "$85/hr · 3hr min" for HOURLY. */
-function formatPrice(bid: Bid): string {
-  if (bid.pricingType === 'HOURLY') {
-    return bid.minHours > 0
-      ? `$${bid.price}/hr · ${bid.minHours}hr min`
-      : `$${bid.price}/hr`;
-  }
-  return `$${bid.price}`;
-}
-
-function BidCard({ bid, onAccept, onDecline }: BidCardProps) {
+function BidCard({ bid, onAccept, onDecline, onViewDetail, onViewMoverReviews }: BidCardProps) {
   const { colors } = useTheme();
+  const dispatch = useAppDispatch();
+  const ratingSummary = useAppSelector(selectRatingSummaryForMover(bid.moverId));
   const isDecided = bid.status !== 'PENDING';
+  const [expanded, setExpanded] = useState(false);
+  const hasBreakdown = bid.crewSize > 0 || bid.trucks.length > 0 || bid.lineItems.length > 0;
+
+  // Fetch once per mover — cheap no-op on re-render since `ratingSummary`
+  // is already cached in `reviewSlice.summaryByMover` after the first fetch.
+  useEffect(() => {
+    if (!ratingSummary) {
+      dispatch(fetchRatingSummary(bid.moverId));
+    }
+  }, [dispatch, bid.moverId, ratingSummary]);
 
   return (
     <View style={[styles.bidCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
       <View style={styles.bidCardHeader}>
         <View style={styles.bidCardMoverInfo}>
           <Text style={[styles.moverName, { color: colors.text }]}>{bid.moverName}</Text>
+          <TouchableOpacity
+            onPress={onViewMoverReviews}
+            disabled={!onViewMoverReviews}
+            activeOpacity={0.6}
+            style={styles.ratingRow}
+          >
+            {ratingSummary && ratingSummary.reviewCount > 0 && ratingSummary.averageRating !== null ? (
+              <>
+                <StarRating rating={ratingSummary.averageRating} size={13} readOnly />
+                <Text style={[styles.ratingText, { color: colors.text }]}>
+                  {ratingSummary.averageRating.toFixed(1)} ({ratingSummary.reviewCount})
+                </Text>
+              </>
+            ) : (
+              <Text style={[styles.ratingText, { color: colors.text, opacity: 0.6 }]}>No reviews yet</Text>
+            )}
+          </TouchableOpacity>
           <Text style={[styles.moverMeta, { color: colors.text }]}>
             {bid.pricingType === 'HOURLY' ? 'Hourly rate' : 'Flat rate'}
-            {bid.status !== 'PENDING' ? ` · ${bid.status}` : ''}
           </Text>
         </View>
-        <Text style={[styles.price, { color: colors.primary }]}>{formatPrice(bid)}</Text>
+        <View style={styles.bidCardPriceColumn}>
+          <Text style={[styles.price, { color: colors.primary }]}>{formatBidTotal(bid)}</Text>
+          <BidStatusBadge status={bid.status} />
+        </View>
       </View>
 
       {bid.details ? <Text style={[styles.notes, { color: colors.text }]}>{bid.details}</Text> : null}
+
+      {hasBreakdown ? (
+        <>
+          <TouchableOpacity
+            style={styles.expandToggle}
+            onPress={() => setExpanded((prev) => !prev)}
+            activeOpacity={0.6}
+          >
+            <Text style={[styles.expandToggleText, { color: colors.primary }]}>
+              {expanded ? 'Hide breakdown' : 'View breakdown'}
+            </Text>
+          </TouchableOpacity>
+          {expanded ? (
+            <BidBreakdown crewSize={bid.crewSize} trucks={bid.trucks} lineItems={bid.lineItems} />
+          ) : null}
+        </>
+      ) : null}
+
+      {onViewDetail ? (
+        <TouchableOpacity onPress={onViewDetail} activeOpacity={0.6}>
+          <Text style={[styles.viewDetailLink, { color: colors.primary }]}>View full detail →</Text>
+        </TouchableOpacity>
+      ) : null}
 
       {!isDecided && (
         <View style={styles.actionsRow}>
@@ -127,8 +189,7 @@ function BidCard({ bid, onAccept, onDecline }: BidCardProps) {
  * a round-trip; the local copy is re-synced whenever the `bids` prop changes
  * (e.g. the caller's redux-backed fetch resolves/refreshes) via the effect
  * below. `request`/`bids` must come from the caller (Redux-backed — see
- * `app/moving-request/bids.tsx` and `app/(app)/bookings.tsx`) — this
- * component holds no data of its own.
+ * `app/(app)/bookings.tsx`) — this component holds no data of its own.
  */
 export function ActiveRequestBiddingFeed({
   request,
@@ -137,6 +198,8 @@ export function ActiveRequestBiddingFeed({
   error = null,
   onAcceptBid,
   onDeclineBid,
+  onViewBidDetail,
+  onViewMoverReviews,
 }: ActiveRequestBiddingFeedProps) {
   const { colors } = useTheme();
   const [bids, setBids] = useState<Bid[]>(bidsProp);
@@ -233,6 +296,8 @@ export function ActiveRequestBiddingFeed({
             bid={bid}
             onAccept={() => handleAccept(bid)}
             onDecline={() => handleDecline(bid)}
+            onViewDetail={onViewBidDetail ? () => onViewBidDetail(bid) : undefined}
+            onViewMoverReviews={onViewMoverReviews ? () => onViewMoverReviews(bid) : undefined}
           />
         ))
       )}
@@ -353,6 +418,19 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.xs,
     opacity: 0.7,
   },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  ratingText: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '600',
+  },
+  bidCardPriceColumn: {
+    alignItems: 'flex-end',
+    gap: 6,
+  },
   price: {
     fontSize: FONT_SIZES.xl,
     fontWeight: '800',
@@ -361,6 +439,18 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.sm,
     opacity: 0.85,
     lineHeight: 20,
+  },
+  expandToggle: {
+    alignSelf: 'flex-start',
+  },
+  expandToggleText: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '700',
+  },
+  viewDetailLink: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '700',
+    alignSelf: 'flex-start',
   },
 
   // Actions

@@ -1,14 +1,57 @@
-import React from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
-import { Container, Text, Layout } from '../../components/ui';
+import { useFocusEffect } from '@react-navigation/native';
+import { Container } from '../../components/ui';
 import { useColors } from '../../hooks/useColors';
+import { useAppDispatch, useAppSelector } from '../../store';
 import { spacing } from '../../../themes';
-import { RecentActivityCard } from '../../components/bookings';
+import {
+  HomeHeader,
+  HelpSupportModal,
+  QuickActions,
+  MovingDayCard,
+  UpcomingMoveCard,
+  OpenRequestsSection,
+  OnboardingCard,
+} from '../../components/home';
+import {
+  selectTodaysConfirmedMove,
+  selectUpcomingConfirmedMove,
+  selectBiddingRequests,
+  selectOpenRequestsLoading,
+  OpenRequest,
+} from '../../store/slices/openRequestSlice';
+import { fetchBidsForRfq } from '../../store/slices/bidSlice';
 
 export default function HomeScreen() {
   const router = useRouter();
   const colors = useColors();
+  const dispatch = useAppDispatch();
+  const [helpVisible, setHelpVisible] = useState(false);
+
+  const todaysMove = useAppSelector(selectTodaysConfirmedMove);
+  const upcomingMove = useAppSelector(selectUpcomingConfirmedMove);
+  const biddingRequests = useAppSelector(selectBiddingRequests);
+  const openRequestsLoading = useAppSelector(selectOpenRequestsLoading);
+
+  // `bidSlice.byRfqId` is otherwise only populated by the Live Bidding Feed
+  // screen's own fetch (open-request-feed.tsx) — without this, a card here
+  // kept showing "OPEN"/"Waiting for bids" even after a mover placed a bid,
+  // until the user opened that specific request's feed once (which warmed
+  // the cache) and came back. Refetching every open/bidding request's bids
+  // whenever Home regains focus (cold mount, tab switch, or returning from
+  // a push-notification deep link) keeps the "Review N Bid(s)" CTA/count
+  // accurate without requiring that manual round-trip.
+  useFocusEffect(
+    useCallback(() => {
+      biddingRequests.forEach((rfq) => {
+        dispatch(fetchBidsForRfq(rfq.id));
+      });
+    }, [dispatch, biddingRequests])
+  );
 
   // Sends the user to pick a service on Explore first, rather than
   // straight into the wizard — Explore's own service-tile handler resets
@@ -17,128 +60,99 @@ export default function HomeScreen() {
     router.push('/(app)/explore');
   };
 
+  const handleOpenMoveDetails = (rfq: OpenRequest) => {
+    router.push({ pathname: '/(app)/move-details', params: { rfqId: rfq.id } });
+  };
+
+  const handleOpenRequestFeed = (rfq: OpenRequest) => {
+    router.push({ pathname: '/(app)/open-request-feed', params: { rfqId: rfq.id } });
+  };
+
+  const handleMessageMover = () => {
+    router.push('/(app)/chat');
+  };
+
+  // Still resolving whether any active/confirmed RFQs exist — avoid
+  // flashing the "idle user" onboarding card first.
+  const hasAnyActivity = Boolean(todaysMove) || Boolean(upcomingMove) || biddingRequests.length > 0;
+  const stillLoading = openRequestsLoading && !hasAnyActivity;
+  const isIdle = !stillLoading && !hasAnyActivity;
+
   return (
-    <Container>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-        <Layout spacing={spacing.lg}>
-          {/* Welcome Section */}
-          <View style={styles.welcomeSection}>
-            <Text variant="title" style={styles.welcomeTitle}>
-              Welcome to LycheeTech
-            </Text>
-            <Text variant="body" style={[styles.welcomeSubtitle, { color: colors.text }]}>
-              Your moving partner
-            </Text>
-          </View>
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <StatusBar style="dark" backgroundColor="#F1F5F9" />
+      <Container style={styles.container}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+          <HomeHeader
+            onPressHelp={() => setHelpVisible(true)}
+            onPressNotifications={() => router.push('/(app)/notifications')}
+          />
 
-          {/* Quick Actions */}
-          <View style={styles.section}>
-            <Text variant="title" style={styles.sectionTitle}>
-              Quick Actions
-            </Text>
+          <QuickActions onPressNewBooking={handleNewBooking} onPressChat={handleMessageMover} />
 
-            <View style={styles.actionGrid}>
-              <TouchableOpacity
-                style={[styles.actionCard, { backgroundColor: colors.primary + '20' }]}
-                onPress={handleNewBooking}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.actionIcon}>📦</Text>
-                <Text variant="body" style={styles.actionTitle}>New Booking</Text>
-                <Text variant="caption" style={styles.actionDescription}>
-                  Schedule a move
-                </Text>
-              </TouchableOpacity>
-
-              <View style={[styles.actionCard, { backgroundColor: colors.primary + '20' }]}>
-                <Text style={styles.actionIcon}>🚚</Text>
-                <Text variant="body" style={styles.actionTitle}>Track Move</Text>
-                <Text variant="caption" style={styles.actionDescription}>
-                  Track in real-time
-                </Text>
+          <View style={styles.feedSection}>
+            {stillLoading ? (
+              <View style={styles.centered}>
+                <ActivityIndicator color={colors.primary} />
               </View>
+            ) : (
+              <>
+                {todaysMove ? (
+                  <MovingDayCard
+                    rfq={todaysMove}
+                    onPress={() => handleOpenMoveDetails(todaysMove)}
+                    onMessage={handleMessageMover}
+                  />
+                ) : null}
 
-              <View style={[styles.actionCard, { backgroundColor: colors.primary + '20' }]}>
-                <Text style={styles.actionIcon}>💬</Text>
-                <Text variant="body" style={styles.actionTitle}>Support</Text>
-                <Text variant="caption" style={styles.actionDescription}>
-                  Get help now
-                </Text>
-              </View>
+                {!todaysMove && upcomingMove ? (
+                  <UpcomingMoveCard
+                    rfq={upcomingMove}
+                    onPress={() => handleOpenMoveDetails(upcomingMove)}
+                  />
+                ) : null}
 
-              <View style={[styles.actionCard, { backgroundColor: colors.primary + '20' }]}>
-                <Text style={styles.actionIcon}>📋</Text>
-                <Text variant="body" style={styles.actionTitle}>History</Text>
-                <Text variant="caption" style={styles.actionDescription}>
-                  View past moves
-                </Text>
-              </View>
-            </View>
+                <OpenRequestsSection
+                  requests={biddingRequests}
+                  onPressRequest={handleOpenRequestFeed}
+                />
+
+                {isIdle ? <OnboardingCard onPressGetQuotes={handleNewBooking} /> : null}
+              </>
+            )}
           </View>
+        </ScrollView>
 
-          {/* Recent Activity */}
-          <View style={styles.section}>
-            <Text variant="title" style={styles.sectionTitle}>
-              Recent Activity
-            </Text>
-            <RecentActivityCard />
-          </View>
-        </Layout>
-      </ScrollView>
-    </Container>
+        <HelpSupportModal visible={helpVisible} onClose={() => setHelpVisible(false)} />
+      </Container>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F1F5F9',
+  },
+  container: {
+    padding: 0,
+    backgroundColor: '#F1F5F9',
+  },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingVertical: spacing.lg,
+    paddingTop: 12,
+    paddingBottom: spacing.xl,
+    paddingHorizontal: spacing.md,
+    gap: 16,
   },
-  welcomeSection: {
+  feedSection: {
+    gap: 16,
+  },
+  centered: {
+    paddingVertical: spacing.xl,
     alignItems: 'center',
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-  },
-  welcomeTitle: {
-    marginBottom: spacing.sm,
-  },
-  welcomeSubtitle: {
-    opacity: 0.7,
-  },
-  section: {
-    // No marginTop here — `Layout`'s `gap` prop already spaces every
-    // top-level section consistently; adding a margin here too previously
-    // doubled up the gap specifically before "Quick Actions" (on top of
-    // `welcomeSection`'s own bottom padding), making that gap noticeably
-    // larger/less even than the rest of the screen.
-  },
-  sectionTitle: {
-    marginBottom: spacing.md,
-  },
-  actionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  actionCard: {
-    flex: 1,
-    minWidth: '45%',
-    padding: spacing.md,
-    borderRadius: 12,
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  actionIcon: {
-    fontSize: 32,
-    marginBottom: spacing.xs,
-  },
-  actionTitle: {
-    fontWeight: '600',
-  },
-  actionDescription: {
-    opacity: 0.7,
-    textAlign: 'center',
+    justifyContent: 'center',
   },
 });

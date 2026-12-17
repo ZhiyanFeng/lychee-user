@@ -1,6 +1,6 @@
-export { EmptyBookingsView } from './EmptyBookingsView';
-export { RecentActivityCard } from './RecentActivityCard';
-export { EmptyBookingsState } from './EmptyBookingsState';
-export { LiveBiddingFeedCard } from './LiveBiddingFeedCard';
-export { ConfirmedBookingDetailsCard } from './ConfirmedBookingDetailsCard';
+export { BookingsTabBar } from './BookingsTabBar';
+export type { BookingsSegment } from './BookingsTabBar';
+export { UpcomingBookingCard } from './UpcomingBookingCard';
+export { UpcomingEmptyState } from './UpcomingEmptyState';
+export { HistoryEmptyState } from './HistoryEmptyState';
 

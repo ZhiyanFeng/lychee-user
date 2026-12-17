@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { View, Text } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { AddressAutocompleteInput, MoveScopeSelector } from '../ui';
-import type { GooglePlaceSelection, MoveScopeOption } from '../ui';
+import { AddressAutocompleteInput, PropertyTypeSelector } from '../ui';
+import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
 import type { AddressDetails, ParkingType } from '../../store/slices/movingRequestSlice';
 import { AccessDetailsFields } from './AccessDetailsFields';
 import { estimateRoute } from '../../utils/route';
@@ -11,38 +11,33 @@ import { estimateRoute } from '../../utils/route';
 interface Step1LocationsProps {
   fromAddress: AddressDetails | null;
   toAddress: AddressDetails | null;
-  pickupMoveScope: MoveScopeOption | null;
-  destinationMoveScope: MoveScopeOption | null;
-  propertyCategories: string[];
-  moveScopes: MoveScopeOption[];
+  pickupPropertyType: PropertyTypeOption | null;
+  destinationPropertyType: PropertyTypeOption | null;
+  propertyTypes: PropertyTypeOption[];
   onSelectPlace: (slot: 'from' | 'to', place: GooglePlaceSelection) => void;
-  onSelectPickupMoveScope: (option: MoveScopeOption) => void;
+  onSelectPickupPropertyType: (option: PropertyTypeOption) => void;
   onChangePickupElevator: (hasElevator: boolean) => void;
   onChangePickupStairs: (count: number) => void;
   onChangePickupParking: (parkingType: ParkingType) => void;
-  onSelectDestinationMoveScope: (option: MoveScopeOption) => void;
+  onSelectDestinationPropertyType: (option: PropertyTypeOption) => void;
   onChangeDestinationElevator: (hasElevator: boolean) => void;
   onChangeDestinationStairs: (count: number) => void;
   onChangeDestinationParking: (parkingType: ParkingType) => void;
   /**
-   * Overrides for the move-scope picker's label/placeholder — the
-   * Residential wizard (`BookingFlow`) calls this "Property Type" since its
-   * picker only ever offers House/Apartment/Townhouse/Storage categories,
-   * while the Small Moving wizard keeps the "Move Scope" wording (its own
-   * Step 1 already asks "What Are You Moving?" up front). Defaults preserve
-   * the original Small Moving wording so that wizard is unaffected.
+   * Overrides for the property-type picker's label/placeholder — the
+   * Residential wizard (`BookingFlow`) calls this "Property Type", while
+   * the Small Moving wizard keeps its own wording. Defaults preserve the
+   * original Small Moving wording so that wizard is unaffected.
    */
   pickupLabel?: string;
   pickupPlaceholder?: string;
   destinationLabel?: string;
   destinationPlaceholder?: string;
   /**
-   * Renders the Pickup/Destination Move Scope pickers as read-only summary
-   * text instead of interactive dropdowns — used by the Small Moving
-   * wizard, where the move scope is already locked in by its own Step 1
-   * ("What Are You Moving?") and shouldn't be changeable again here.
-   * Defaults to `false` so the Residential wizard (`BookingFlow`), which
-   * has no earlier move-scope step, is unaffected.
+   * Renders the Pickup/Destination Property Type pickers as read-only
+   * summary text instead of interactive dropdowns. Kept for flexibility;
+   * defaults to `false` since both wizards now independently edit property
+   * type at this step.
    */
   moveScopeReadOnly?: boolean;
 }
@@ -57,35 +52,35 @@ interface Step1LocationsProps {
  * between steps (and so layout-changing updates can be wrapped in
  * `LayoutAnimation.configureNext` right at the source).
  *
- * Both cards' "Access Details" stay completely hidden until their move
- * scope is chosen, then dynamically swap fields based on its `category`
- * (Dynamic Conditional Swap), via the shared `<AccessDetailsFields />`:
- *   - Apartment / Storage: Elevator (Yes/No) first; Stairs only appears
- *     (and only then) once "No (Walk-up)" is chosen. Parking offers
- *     Building Lot/Bay or Street.
- *   - House / Townhouse: no Elevator field at all — just a plain Stairs
- *     count (None/1/2+) and Driveway/Street parking.
+ * Both cards' "Access Details" stay completely hidden until their property
+ * type is chosen, then dynamically swap fields based on its `askElevator`
+ * flag (Dynamic Conditional Swap), via the shared `<AccessDetailsFields />`:
+ *   - `askElevator: true` (e.g. Apartment, Storage Unit): Elevator (Yes/No)
+ *     first; Stairs only appears (and only then) once "No (Walk-up)" is
+ *     chosen. Parking offers Driveway or Street.
+ *   - `askElevator: false` (e.g. House, Townhouse): no Elevator field at
+ *     all — just a plain Stairs count (None/1/2+) and Driveway/Street
+ *     parking.
  */
 export function Step1Locations({
   fromAddress,
   toAddress,
-  pickupMoveScope,
-  destinationMoveScope,
-  propertyCategories,
-  moveScopes,
+  pickupPropertyType,
+  destinationPropertyType,
+  propertyTypes,
   onSelectPlace,
-  onSelectPickupMoveScope,
+  onSelectPickupPropertyType,
   onChangePickupElevator,
   onChangePickupStairs,
   onChangePickupParking,
-  onSelectDestinationMoveScope,
+  onSelectDestinationPropertyType,
   onChangeDestinationElevator,
   onChangeDestinationStairs,
   onChangeDestinationParking,
-  pickupLabel = 'Pickup Move Scope',
-  pickupPlaceholder = 'Select move scope',
-  destinationLabel = 'Destination Move Scope',
-  destinationPlaceholder = 'Select destination move scope',
+  pickupLabel = 'Pickup Property Type',
+  pickupPlaceholder = 'Select property type',
+  destinationLabel = 'Destination Property Type',
+  destinationPlaceholder = 'Select destination property type',
   moveScopeReadOnly = false,
 }: Step1LocationsProps) {
   // Only meaningful once both addresses have resolved to real coordinates
@@ -110,22 +105,21 @@ export function Step1Locations({
             text) — move scope/access details aren't meaningful before then. */}
         {fromAddress && (
           <>
-            <MoveScopeSelector
+            <PropertyTypeSelector
               label={pickupLabel}
-              categories={propertyCategories}
-              options={moveScopes}
-              value={pickupMoveScope}
-              onSelectMoveScope={onSelectPickupMoveScope}
+              options={propertyTypes}
+              value={pickupPropertyType}
+              onSelectPropertyType={onSelectPickupPropertyType}
               placeholder={pickupPlaceholder}
               readOnly={moveScopeReadOnly}
             />
             {/* Progressive disclosure: Access Details stay hidden entirely
-                until a move scope is chosen. */}
-            {pickupMoveScope && (
+                until a property type is chosen. */}
+            {pickupPropertyType && (
               <AccessDetailsFields
                 label="Pickup Access Details"
                 address={fromAddress}
-                moveScope={pickupMoveScope}
+                propertyType={pickupPropertyType}
                 onChangeElevator={onChangePickupElevator}
                 onChangeStairs={onChangePickupStairs}
                 onChangeParking={onChangePickupParking}
@@ -148,20 +142,19 @@ export function Step1Locations({
             move-scope → access-details disclosure. */}
         {toAddress && (
           <>
-            <MoveScopeSelector
+            <PropertyTypeSelector
               label={destinationLabel}
-              categories={propertyCategories}
-              options={moveScopes}
-              value={destinationMoveScope}
-              onSelectMoveScope={onSelectDestinationMoveScope}
+              options={propertyTypes}
+              value={destinationPropertyType}
+              onSelectPropertyType={onSelectDestinationPropertyType}
               placeholder={destinationPlaceholder}
               readOnly={moveScopeReadOnly}
             />
-            {destinationMoveScope && (
+            {destinationPropertyType && (
               <AccessDetailsFields
                 label="Destination Access Details"
                 address={toAddress}
-                moveScope={destinationMoveScope}
+                propertyType={destinationPropertyType}
                 onChangeElevator={onChangeDestinationElevator}
                 onChangeStairs={onChangeDestinationStairs}
                 onChangeParking={onChangeDestinationParking}

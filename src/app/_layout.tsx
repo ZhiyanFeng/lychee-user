@@ -2,7 +2,6 @@ import '../../global.css';
 import { useEffect } from 'react';
 import { Slot, useRouter } from 'expo-router';
 import { Provider } from 'react-redux';
-import { Inspector, InspectorDevMenu } from 'react-native-dev-inspector';
 import * as Notifications from 'expo-notifications';
 import { store, useAppDispatch, useAppSelector } from '../store';
 import { AuthProvider, useAuth } from '../contexts';
@@ -135,7 +134,11 @@ function NotificationTapHandler() {
         | undefined;
 
       if (data?.type === 'NEW_BID_RECEIVED' && data.rfqId) {
-        router.push({ pathname: '/moving-request/bids', params: { rfqId: data.rfqId } });
+        // Routes into the Bookings tab (not the standalone bids route) so
+        // the bottom tab bar stays visible and reachable — it already
+        // renders the same bidding feed for whichever RFQ is currently
+        // active, driven by `openRequestSlice` rather than this `rfqId`.
+        router.push('/(app)/bookings');
       }
     });
 
@@ -154,18 +157,7 @@ export default function RootLayout() {
         <OpenRequestSync />
         <PushNotificationSync />
         <NotificationTapHandler />
-        {__DEV__ ? (
-          // Tap any on-screen component to jump straight to its source file
-          // in WebStorm (configured in metro.config.js). InspectorDevMenu
-          // adds a toggle to the in-app dev menu to turn tap-to-inspect on/off.
-          // Both are dev-only — stripped entirely from production bundles.
-          <Inspector>
-            <Slot />
-            <InspectorDevMenu />
-          </Inspector>
-        ) : (
-          <Slot />
-        )}
+        <Slot />
       </AuthProvider>
     </Provider>
   );

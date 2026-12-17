@@ -1,32 +1,31 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, LayoutAnimation, UIManager } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, LayoutAnimation, UIManager, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Container, Layout, Button, Text, formatMoveScopeLabel } from '../ui';
-import type { GooglePlaceSelection, MoveScopeOption } from '../ui';
+import { Container, Layout, Button, Text } from '../ui';
+import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
 import { useColors } from '../../hooks/useColors';
+import { useAuth } from '../../hooks';
 import { BookingHeader } from './BookingHeader';
 import { Step1Locations } from './Step1Locations';
-import { Step2Schedule } from './Step2Schedule';
+import { Step2Schedule, ROOMS_TO_MOVE_OPTIONS } from './Step2Schedule';
 import { Step3Review } from './Step3Review';
 import { spacing } from '../../../themes';
 import { isFutureDate } from '../../utils/date';
 import { useAppDispatch, useAppSelector } from '../../store';
-import {
-  fetchMoveScopes,
-  selectMoveScopes,
-  selectMoveScopeCategories,
-  selectMoveScopeById,
-} from '../../store/slices/moveScopesSlice';
-import { fetchUser, selectUserExists } from '../../store/slices/userSlice';
+import { fetchRfqLookups, selectPropertyTypes } from '../../store/slices/rfqLookupsSlice';
+import { fetchUser, selectUser, selectUserExists } from '../../store/slices/userSlice';
+import { fetchOpenRequests } from '../../store/slices/openRequestSlice';
 import {
   AddressDetails,
   ParkingType,
   SpecialtyItem,
   setAddress,
-  setMoveScopeId,
-  setDestinationMoveScopeId,
+  setOriginPropertyTypeId,
+  setDestinationPropertyTypeId,
+  setRoomsToMove,
   setWizardStep,
+  setActiveWizard,
   setMoveDate,
   setTimeWindow,
   setDescription,
@@ -37,8 +36,9 @@ import {
   submitMovingRequest,
   selectFromAddress,
   selectToAddress,
-  selectMoveScopeId,
-  selectDestinationMoveScopeId,
+  selectOriginPropertyTypeId,
+  selectDestinationPropertyTypeId,
+  selectRoomsToMove,
   selectWizardStep,
   selectMoveDate,
   selectTimeWindow,
@@ -58,12 +58,6 @@ import type { AdditionalServiceType } from '../../types';
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TOTAL_STEPS = 3;
 type Slot = 'from' | 'to';
-
-// The backend's "Small Move" category is only ever picked via the
-// dedicated Small Moving wizard (its own Step 1 "What Are You Moving?"),
-// so it's excluded here — Residential customers should only ever see
-// House/Apartment/Townhouse/Storage property types in this picker.
-const SMALL_MOVE_CATEGORY = 'Small Move';
 
 const STEP_TITLES: Record<number, string> = {
   1: 'Pickup & Route',
@@ -112,8 +106,9 @@ export function BookingFlow() {
 
   const savedFromAddress = useAppSelector(selectFromAddress);
   const savedToAddress = useAppSelector(selectToAddress);
-  const savedMoveScopeId = useAppSelector(selectMoveScopeId);
-  const savedDestinationMoveScopeId = useAppSelector(selectDestinationMoveScopeId);
+  const savedOriginPropertyTypeId = useAppSelector(selectOriginPropertyTypeId);
+  const savedDestinationPropertyTypeId = useAppSelector(selectDestinationPropertyTypeId);
+  const savedRoomsToMove = useAppSelector(selectRoomsToMove);
   const savedWizardStep = useAppSelector(selectWizardStep);
   const savedMoveDate = useAppSelector(selectMoveDate);
   const savedTimeWindow = useAppSelector(selectTimeWindow);
@@ -121,40 +116,32 @@ export function BookingFlow() {
   const savedSpecialtyItems = useAppSelector(selectSpecialtyItems);
   const savedIsFlexibleDate = useAppSelector(selectIsFlexibleDate);
   const additionalServices = useAppSelector(selectAdditionalServices);
-  const moveScopeCategoriesRaw = useAppSelector(selectMoveScopeCategories);
-  const allMoveScopesRaw = useAppSelector(selectMoveScopes);
-  // Exclude the Small Moving wizard's own "Small Move" category from this
-  // (Residential) wizard's property-type picker — see `SMALL_MOVE_CATEGORY`.
-  const allMoveScopes = useMemo(
-    () => allMoveScopesRaw.filter((option) => option.category !== SMALL_MOVE_CATEGORY),
-    [allMoveScopesRaw]
-  );
-  const moveScopeCategories = useMemo(
-    () => moveScopeCategoriesRaw.filter((category) => category !== SMALL_MOVE_CATEGORY),
-    [moveScopeCategoriesRaw]
-  );
-  const savedMoveScope = useAppSelector(selectMoveScopeById(savedMoveScopeId ?? -1));
-  const savedDestinationMoveScope = useAppSelector(
-    selectMoveScopeById(savedDestinationMoveScopeId ?? -1)
-  );
+  const propertyTypes = useAppSelector(selectPropertyTypes);
+  const savedPropertyType =
+    propertyTypes.find((pt) => pt.id === savedOriginPropertyTypeId) ?? null;
+  const savedDestinationPropertyType =
+    propertyTypes.find((pt) => pt.id === savedDestinationPropertyTypeId) ?? null;
   const submitting = useAppSelector(selectSubmitting);
   const submitError = useAppSelector(selectSubmitError);
   const userExists = useAppSelector(selectUserExists);
+  const backendUser = useAppSelector(selectUser);
+  const { user: firebaseUser } = useAuth();
 
   const [step, setStep] = useState(savedWizardStep || 1);
   const [fromAddress, setFromAddress] = useState<AddressDetails | null>(savedFromAddress);
   const [toAddress, setToAddress] = useState<AddressDetails | null>(savedToAddress);
+  const [roomsToMove, setRoomsToMoveLocal] = useState<number | null>(savedRoomsToMove);
   // Property type is picked via a bottom-sheet trigger, captured per
   // address since the pickup and destination properties can be different
-  // kinds of buildings. Seed both slots from whatever move scope was
+  // kinds of buildings. Seed both slots from whatever property type was
   // already saved (e.g. navigating back into the wizard after completing a
   // profile) — previously only "from" was restored, which silently dropped
-  // Step 2's destination move scope / Access Details on remount.
-  const [selectedMoveScopeBySlot, setSelectedMoveScopeBySlot] = useState<
-    Record<Slot, MoveScopeOption | null>
+  // Step 2's destination property type / Access Details on remount.
+  const [selectedPropertyTypeBySlot, setSelectedPropertyTypeBySlot] = useState<
+    Record<Slot, PropertyTypeOption | null>
   >({
-    from: savedMoveScope,
-    to: savedDestinationMoveScope,
+    from: savedPropertyType,
+    to: savedDestinationPropertyType,
   });
   const [moveDate, setMoveDateLocal] = useState(savedMoveDate);
   const [timeWindow, setTimeWindowLocal] = useState(savedTimeWindow);
@@ -170,7 +157,10 @@ export function BookingFlow() {
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
-    dispatch(fetchMoveScopes());
+    // Bootstraps movingServices/propertyTypes/parkingTypes/geography for
+    // this wizard — `condition` guard makes this a no-op if already
+    // fetched/in flight.
+    dispatch(fetchRfqLookups());
   }, [dispatch]);
 
   const handleSelectPlace = (slot: Slot, place: GooglePlaceSelection) => {
@@ -180,11 +170,10 @@ export function BookingFlow() {
       ...place,
       // Preserve any logistics fields the user already filled in if they
       // change the address search (e.g. picked the wrong suggestion first).
-      moveScope: previous?.moveScope,
-      stairsCount: previous?.stairsCount,
+      stairsFlights: previous?.stairsFlights,
       parkingType: previous?.parkingType,
       hasElevator: previous?.hasElevator ?? null,
-      parkingRestrictions: previous?.parkingRestrictions,
+      parkingNotes: previous?.parkingNotes,
     });
   };
 
@@ -194,52 +183,57 @@ export function BookingFlow() {
   };
 
   // Shared by both slots: the same Smart Defaults apply whether it's the
-  // pickup or destination move scope being chosen.
-  const buildAutoDefaultChanges = (option: MoveScopeOption): Partial<AddressDetails> => {
-    const changes: Partial<AddressDetails> = { moveScope: formatMoveScopeLabel(option) };
-    // Basement suites and townhouses almost always mean at least one flight
-    // of stairs, so default it in rather than making the user re-declare
-    // something implied by the move scope itself.
-    if (option.isBasement || option.category === 'Townhouse') {
-      changes.stairsCount = 1;
+  // pickup or destination property type being chosen.
+  const buildAutoDefaultChanges = (option: PropertyTypeOption): Partial<AddressDetails> => {
+    const changes: Partial<AddressDetails> = {};
+    // Basement units almost always mean at least one flight of stairs, so
+    // default it in rather than making the user re-declare something
+    // implied by the property type itself.
+    if (option.slug === 'basement') {
+      changes.stairsFlights = 1;
     }
-    // Apartment buildings are assumed to have an elevator by default (the
-    // common case) — the user can still flip it to "No (Walk-up)" via the
-    // Elevator pills, which then reveals the Stairs selector.
-    if (option.category === 'Apartment') {
-      changes.hasElevator = true;
+    if (option.askElevator) {
+      // Reset rather than auto-default to `true`/`false` — the backend now
+      // treats this address's `hasElevator` as required once the property
+      // type asks for it, so force an explicit answer instead of silently
+      // assuming one.
+      changes.hasElevator = null;
+    } else {
+      // Not asked for this property type — any value sent is ignored and
+      // overwritten to `false` server-side, so it's safe to default here.
+      changes.hasElevator = false;
     }
     return changes;
   };
 
-  const handleSelectPickupMoveScope = (option: MoveScopeOption) => {
+  const handleSelectPickupPropertyType = (option: PropertyTypeOption) => {
     animateNextLayout(); // Access Details section is about to appear/change shape.
-    setSelectedMoveScopeBySlot((prev) => ({ ...prev, from: option }));
+    setSelectedPropertyTypeBySlot((prev) => ({ ...prev, from: option }));
     handleLogisticsChange('from', buildAutoDefaultChanges(option));
   };
 
-  const handleSelectDestinationMoveScope = (option: MoveScopeOption) => {
+  const handleSelectDestinationPropertyType = (option: PropertyTypeOption) => {
     animateNextLayout();
-    setSelectedMoveScopeBySlot((prev) => ({ ...prev, to: option }));
+    setSelectedPropertyTypeBySlot((prev) => ({ ...prev, to: option }));
     handleLogisticsChange('to', buildAutoDefaultChanges(option));
   };
 
-  // Elevator "Yes" hides/clears the Stairs selector entirely (stairsCount is
-  // forced to 0); "No (Walk-up)" reveals it, defaulting to 1 flight unless
-  // the user had already picked a walk-up flight count before toggling back
-  // and forth. Identical rule for both pickup and destination.
+  // Elevator "Yes" hides/clears the Stairs selector entirely (stairsFlights
+  // is forced to 0); "No (Walk-up)" reveals it, defaulting to 1 flight
+  // unless the user had already picked a walk-up flight count before
+  // toggling back and forth. Identical rule for both pickup and destination.
   const handleChangeElevator = (slot: Slot, hasElevator: boolean) => {
     animateNextLayout(); // Stairs selector is about to appear/disappear.
     const setter = slot === 'from' ? setFromAddress : setToAddress;
     setter((prev) => {
       if (!prev) return prev;
       if (hasElevator) {
-        return { ...prev, hasElevator: true, stairsCount: 0 };
+        return { ...prev, hasElevator: true, stairsFlights: 0 };
       }
       return {
         ...prev,
         hasElevator: false,
-        stairsCount: prev.stairsCount && prev.stairsCount > 0 ? prev.stairsCount : 1,
+        stairsFlights: prev.stairsFlights && prev.stairsFlights > 0 ? prev.stairsFlights : 1,
       };
     });
   };
@@ -250,8 +244,58 @@ export function BookingFlow() {
       setFormError('');
       setStep((current) => current - 1);
     } else {
-      router.replace('/(app)/explore');
+      // Leaving the wizard entirely at Step 1 — snapshot whatever's been
+      // entered so far into Redux first (see `persistDraftToStore`), since
+      // the root layout's <Slot /> unmounts this screen on navigation and
+      // would otherwise silently wipe it. Pinning the resume step to 1
+      // means coming back always re-lands on the same step the user left
+      // from, picking up right where they stopped. Never destructive (and
+      // never prompts) — unlike the ✕ close button, this is a "save and
+      // exit", not a "discard", so the draft stays resumable.
+      persistDraftToStore(1);
+      router.replace('/(app)');
     }
+  };
+
+  // Mirrors `selectHasDraftData`, but reads *local* wizard state directly
+  // instead of the Redux draft — the Redux copy is only as fresh as the
+  // last `persistDraftToStore()` call, so it can't be trusted to reflect
+  // whatever's been typed/selected since then. Used to decide whether ✕
+  // needs to confirm before discarding.
+  const isDraftDirty = () =>
+    Boolean(
+      fromAddress ||
+        toAddress ||
+        selectedPropertyTypeBySlot.from ||
+        selectedPropertyTypeBySlot.to ||
+        roomsToMove !== null ||
+        moveDate ||
+        timeWindow ||
+        notes.trim() ||
+        specialtyItems.length > 0
+    );
+
+  // Cancels the booking flow outright (as opposed to `handleBack`'s "save
+  // and exit"): if nothing's been entered yet there's nothing to lose, so
+  // exit straight to Home; otherwise confirm first, since this wipes the
+  // draft rather than leaving it resumable.
+  const handleClose = () => {
+    if (!isDraftDirty()) {
+      router.replace('/(app)');
+      return;
+    }
+    Alert.alert('Discard booking?', "Your moving details won't be saved.", [
+      { text: 'Keep Editing', style: 'cancel' },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => {
+          skipPersistOnUnmountRef.current = true;
+          dispatch(resetMovingRequest());
+          router.replace('/(app)');
+        },
+      },
+    ]);
   };
 
   const handleAddSpecialtyItem = (item: SpecialtyItem) => {
@@ -274,14 +318,41 @@ export function BookingFlow() {
   const persistDraftToStore = (stepOverride?: number) => {
     if (fromAddress) dispatch(setAddress({ slot: 'from', address: fromAddress }));
     if (toAddress) dispatch(setAddress({ slot: 'to', address: toAddress }));
-    dispatch(setMoveScopeId(selectedMoveScopeBySlot.from?.id ?? null));
-    dispatch(setDestinationMoveScopeId(selectedMoveScopeBySlot.to?.id ?? null));
+    dispatch(setOriginPropertyTypeId(selectedPropertyTypeBySlot.from?.id ?? null));
+    dispatch(setDestinationPropertyTypeId(selectedPropertyTypeBySlot.to?.id ?? null));
+    dispatch(setRoomsToMove(roomsToMove));
     dispatch(setMoveDate(moveDate));
     dispatch(setTimeWindow(timeWindow));
     dispatch(setDescription(notes));
     dispatch(setSpecialtyItems(specialtyItems));
     dispatch(setWizardStep(stepOverride ?? step));
+    dispatch(setActiveWizard('residential'));
   };
+
+  // `persistDraftToStore` is only ever explicitly called from specific
+  // handlers (Step 1's "exit", "Create Profile"/"Register", and final
+  // submit) — but the user can also leave this screen in ways none of
+  // those handlers see at all: the native iOS swipe-back gesture, the
+  // Android hardware back button, or switching tabs mid-wizard all pop/
+  // unmount this screen directly without going through `handleBack`. Keep
+  // a ref to the latest closure so an unconditional unmount effect below
+  // can always persist whatever's currently in local state, using
+  // whichever step the user actually left on (not a hardcoded one).
+  const persistDraftToStoreRef = useRef(persistDraftToStore);
+  persistDraftToStoreRef.current = persistDraftToStore;
+
+  // Set right before a successful submit's own `resetMovingRequest()` so
+  // the unmount effect below doesn't resurrect the just-cleared draft from
+  // this component's (now-stale) local state on its way out.
+  const skipPersistOnUnmountRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (!skipPersistOnUnmountRef.current) {
+        persistDraftToStoreRef.current();
+      }
+    };
+  }, []);
 
   // Navigates to the profile-creation screen rather than submitting. Saves
   // the in-progress draft to Redux first (see `persistDraftToStore`) so the
@@ -302,10 +373,43 @@ export function BookingFlow() {
     } as any);
   };
 
+  // Navigates to Sign Up for a guest (no Firebase account at all) who tries
+  // to submit — checked ahead of `handleCreateProfile`'s profile-completion
+  // gate, since there's no backend `users` row to even check without a
+  // signed-in Firebase user. Same draft-snapshot + `returnTo` mechanism as
+  // `SmallMovingWizardScreen.handleRegister`: after registering,
+  // `register.tsx` sends them straight back to Step 3 (Review & Submit).
+  const handleRegister = () => {
+    persistDraftToStore(3);
+    router.push({
+      pathname: '/(auth)/register',
+      params: { returnTo: '/moving-request' },
+    } as any);
+  };
+
+  // Both addresses whose selected property type asked for an elevator
+  // answer (`askElevator: true`) must have an explicit `hasElevator`
+  // before advancing — the backend treats it as required once asked, and
+  // `buildAutoDefaultChanges` deliberately resets it to `null` on property
+  // type change rather than silently defaulting it.
+  const elevatorAnswerMissing = (slot: Slot) => {
+    const propertyType = selectedPropertyTypeBySlot[slot];
+    const address = slot === 'from' ? fromAddress : toAddress;
+    return Boolean(propertyType?.askElevator) && (address?.hasElevator ?? null) === null;
+  };
+
   const handleNext = () => {
     if (step === 1) {
       if (!fromAddress || !toAddress) {
         setFormError('Please select both the pickup and destination addresses from the suggestions');
+        return;
+      }
+      if (!selectedPropertyTypeBySlot.from || !selectedPropertyTypeBySlot.to) {
+        setFormError('Please select a property type for both the pickup and destination addresses');
+        return;
+      }
+      if (elevatorAnswerMissing('from') || elevatorAnswerMissing('to')) {
+        setFormError('Please answer the Elevator question for both addresses');
         return;
       }
       setFormError('');
@@ -329,6 +433,10 @@ export function BookingFlow() {
         setFormError('Please choose a delivery time window');
         return;
       }
+      if (roomsToMove === null) {
+        setFormError('Please let us know how much you are moving');
+        return;
+      }
       setFormError('');
       animateNextLayout();
       setStep(3);
@@ -344,6 +452,17 @@ export function BookingFlow() {
     if (!isFutureDate(moveDate)) {
       setFormError("Please select a move date in the future — today's date can't be used.");
       setStep(2);
+      return;
+    }
+
+    // Require a Firebase account before anything else — this wizard is
+    // browsable as a guest, but there's nothing to check/create a `users`
+    // row against without one. Checked ahead of the profile-completion gate
+    // below, since `userExists` is meaningless (and `fetchUser()` would
+    // just fail unauthenticated) for a signed-out visitor.
+    if (!firebaseUser) {
+      setFormError('Please create an account before submitting a move request.');
+      handleRegister(); // persists the draft before navigating away
       return;
     }
 
@@ -369,14 +488,52 @@ export function BookingFlow() {
 
     persistDraftToStore();
     try {
-      const result = await dispatch(submitMovingRequest()).unwrap();
-      dispatch(resetMovingRequest());
-      router.replace(`/moving-request/bids?rfqId=${result.rfqId}`);
+      await dispatch(submitMovingRequest()).unwrap();
+
+      // Refresh openRequestSlice so Home's Open Requests feed sees this new
+      // RFQ right away, instead of waiting for the next natural sync. Kept
+      // in its own try/catch — this is a best-effort UI refresh, not part
+      // of the submit itself, so a failure here (e.g. a transient network
+      // blip) must not fall through to the outer `catch` and silently
+      // swallow the success alert below for an RFQ that *did* submit
+      // successfully. `OpenRequestSync` (app/_layout.tsx) will pick it up
+      // on the next natural sync if this fails.
+      if (backendUser?.id) {
+        try {
+          await dispatch(fetchOpenRequests(backendUser.id)).unwrap();
+        } catch (err) {
+          console.log('Failed to refresh open requests after submit', err);
+        }
+      }
+
+      Alert.alert('Request Submitted!', 'Movers can now start bidding on your move.', [
+        {
+          text: 'OK',
+          onPress: () => {
+            // Clears any snapshot saved via `persistDraftToStore` so a
+            // future visit to this wizard never resumes a stale, already-
+            // submitted draft. Also tells the unmount effect to skip its
+            // own persist, so this reset isn't immediately undone by
+            // stale local state on the way out.
+            skipPersistOnUnmountRef.current = true;
+            dispatch(resetMovingRequest());
+            // Land back on Home (rather than the bids screen) — Home's
+            // Home's Open Requests feed already shows the new RFQ immediately
+            // thanks to the `fetchOpenRequests` refresh above, and the
+            // bids feed stays reachable from there. Mirrors
+            // `SmallMovingWizardScreen.handleSubmit`.
+            router.replace('/(app)');
+          },
+        },
+      ]);
     } catch {
-      // Error text is surfaced via `selectSubmitError` below.
+      // Error text is surfaced via `selectSubmitError` below. Keep all
+      // wizard state intact so the user can retry without re-entering
+      // anything.
     }
   };
 
+  const needsAuth = !firebaseUser;
   const needsProfile = userExists === false;
 
   return (
@@ -395,6 +552,7 @@ export function BookingFlow() {
             step={step}
             totalSteps={TOTAL_STEPS}
             onBack={handleBack}
+            onClose={handleClose}
           />
           <Layout spacing={spacing.lg}>
             {formError ? (
@@ -407,21 +565,20 @@ export function BookingFlow() {
               <Step1Locations
                 fromAddress={fromAddress}
                 toAddress={toAddress}
-                pickupMoveScope={selectedMoveScopeBySlot.from}
-                destinationMoveScope={selectedMoveScopeBySlot.to}
-                propertyCategories={moveScopeCategories}
-                moveScopes={allMoveScopes}
+                pickupPropertyType={selectedPropertyTypeBySlot.from}
+                destinationPropertyType={selectedPropertyTypeBySlot.to}
+                propertyTypes={propertyTypes}
                 onSelectPlace={handleSelectPlace}
-                onSelectPickupMoveScope={handleSelectPickupMoveScope}
+                onSelectPickupPropertyType={handleSelectPickupPropertyType}
                 onChangePickupElevator={(hasElevator) => handleChangeElevator('from', hasElevator)}
-                onChangePickupStairs={(count) => handleLogisticsChange('from', { stairsCount: count })}
+                onChangePickupStairs={(count) => handleLogisticsChange('from', { stairsFlights: count })}
                 onChangePickupParking={(parkingType: ParkingType) =>
                   handleLogisticsChange('from', { parkingType })
                 }
-                onSelectDestinationMoveScope={handleSelectDestinationMoveScope}
+                onSelectDestinationPropertyType={handleSelectDestinationPropertyType}
                 onChangeDestinationElevator={(hasElevator) => handleChangeElevator('to', hasElevator)}
                 onChangeDestinationStairs={(count) =>
-                  handleLogisticsChange('to', { stairsCount: count })
+                  handleLogisticsChange('to', { stairsFlights: count })
                 }
                 onChangeDestinationParking={(parkingType: ParkingType) =>
                   handleLogisticsChange('to', { parkingType })
@@ -454,6 +611,8 @@ export function BookingFlow() {
                 onToggleAdditionalService={(service: AdditionalServiceType) =>
                   dispatch(toggleAdditionalService(service))
                 }
+                roomsToMove={roomsToMove}
+                onChangeRoomsToMove={setRoomsToMoveLocal}
               />
             )}
 
@@ -461,14 +620,18 @@ export function BookingFlow() {
               <Step3Review
                 fromAddress={fromAddress}
                 toAddress={toAddress}
-                pickupMoveScope={selectedMoveScopeBySlot.from}
-                destinationMoveScope={selectedMoveScopeBySlot.to}
+                pickupPropertyType={selectedPropertyTypeBySlot.from}
+                destinationPropertyType={selectedPropertyTypeBySlot.to}
                 moveDate={moveDate}
                 timeWindow={timeWindow}
                 notes={notes}
                 specialtyItems={specialtyItems}
+                roomsToMoveLabel={
+                  ROOMS_TO_MOVE_OPTIONS.find((option) => option.value === roomsToMove)?.label ?? null
+                }
                 submitError={submitError}
                 needsProfile={needsProfile}
+                needsAuth={needsAuth}
               />
             )}
           </Layout>
@@ -493,6 +656,8 @@ export function BookingFlow() {
               onPress={handleNext}
               disabled={step === 2 && (!moveDate || !timeWindow)}
             />
+          ) : needsAuth ? (
+            <Button title="Create Account" onPress={handleRegister} />
           ) : needsProfile ? (
             <Button title="Create Profile" onPress={handleCreateProfile} />
           ) : (

@@ -13,6 +13,18 @@ const TIME_WINDOW_OPTIONS: { label: string; hours: string; value: string }[] = [
   { label: 'Evening', hours: '4pm–8pm', value: 'Evening' },
 ];
 
+// RFQ-level "How much are you moving?" choice (the backend's `roomsToMove`
+// field) — a single value for the whole request, not per-address. Exported
+// so other screens (e.g. `Step3Review`'s summary) can map the stored number
+// back to the same label without duplicating this list.
+export const ROOMS_TO_MOVE_OPTIONS: { label: string; value: number }[] = [
+  { label: 'Studio / Few Items', value: 0 },
+  { label: '1 Bed', value: 1 },
+  { label: '2 Bed', value: 2 },
+  { label: '3 Bed', value: 3 },
+  { label: '4+ Bed', value: 4 },
+];
+
 // Display label <-> backend `AdditionalServiceType` enum value for the 4
 // "Additional Services" chips. Kept as a single source of truth here so the
 // UI label and the value actually sent in the RFQ payload never drift apart.
@@ -62,6 +74,16 @@ interface Step2ScheduleProps {
   onChangeIsFlexibleDate?: (value: boolean) => void;
   additionalServices?: AdditionalServiceType[];
   onToggleAdditionalService?: (service: AdditionalServiceType) => void;
+  /**
+   * RFQ-level "How much are you moving?" pill row, used only by the
+   * Residential wizard (`BookingFlow`) — Small Moving collects this via its
+   * own dedicated Step 1 instead (only 0/1 are valid for that service, vs.
+   * the full `ROOMS_TO_MOVE_OPTIONS` range here). Omit all three props to
+   * hide the row entirely.
+   */
+  roomsToMove?: number | null;
+  onChangeRoomsToMove?: (value: number) => void;
+  roomsToMoveOptions?: { label: string; value: number }[];
 }
 
 /**
@@ -105,6 +127,9 @@ export function Step2Schedule({
   onChangeIsFlexibleDate,
   additionalServices: additionalServicesProp,
   onToggleAdditionalService,
+  roomsToMove,
+  onChangeRoomsToMove,
+  roomsToMoveOptions = ROOMS_TO_MOVE_OPTIONS,
 }: Step2ScheduleProps) {
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [isFlexibleDateState, setIsFlexibleDateState] = useState(false);
@@ -187,6 +212,32 @@ export function Step2Schedule({
           </Text>
           <Switch value={isFlexibleDate} onValueChange={setIsFlexibleDate} />
         </View>
+
+        {onChangeRoomsToMove && (
+          <View className="pt-4 border-t border-gray-200 mt-3">
+            <Text className="text-sm font-semibold text-gray-900 mb-2">
+              How much are you moving?
+            </Text>
+            <View className="flex-row flex-wrap gap-2">
+              {roomsToMoveOptions.map((option) => {
+                const selected = option.value === roomsToMove;
+                return (
+                  <Pressable
+                    key={option.value}
+                    onPress={() => onChangeRoomsToMove(option.value)}
+                    className={`rounded-full border px-3 py-2 ${
+                      selected ? 'bg-blue-600 border-blue-600' : 'bg-white border-gray-200'
+                    }`}
+                  >
+                    <Text className={`text-sm font-medium ${selected ? 'text-white' : 'text-gray-900'}`}>
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        )}
       </View>
 
       {/* Card 2: Extra Help & Special Items */}

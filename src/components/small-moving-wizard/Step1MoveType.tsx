@@ -1,33 +1,32 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Text, PillGroup } from '../ui';
-import type { MoveScopeOption } from '../ui';
 import { useTheme } from '../../hooks';
 import { SPACING } from '../../constants';
 
+// Small Moving only ever submits `roomsToMove` as 0 or 1 — any other value
+// is a 400 from the backend for this service. Exported so
+// `Step4ReviewSubmit` can map the stored number back to the same label
+// without duplicating this list.
+export const SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS: { label: string; value: number }[] = [
+  { label: 'Few Specific Items', value: 0 },
+  { label: 'Single Room / Dorm', value: 1 },
+];
+
 interface Step1MoveTypeProps {
-  /** The "Small Move" category's move scopes (e.g. "Single Room / Dorm", "Furniture / Specific Items"). */
-  options: MoveScopeOption[];
-  value: MoveScopeOption | null;
-  onSelectMoveType: (option: MoveScopeOption) => void;
+  value: number | null;
+  onSelectRoomsToMove: (value: number) => void;
 }
 
 /**
  * Step 1 of `SmallMovingWizardScreen`: lets the customer pick what kind of
- * small move this is, using the backend's "Small Move" category move
- * scopes (`displayName`s like "Single Room / Dorm" / "Furniture / Specific
- * Items") rather than a hardcoded list. The selection both gets carried
- * through to Step 4's review and pre-fills/filters the pickup & destination
- * move-scope pickers in Steps 2-3 down to just this category, since a Small
- * Moving request never needs the full Apartment/House/Townhouse catalog.
+ * small move this is — directly the RFQ-level `roomsToMove` field (not a
+ * per-address property type). Only offers the two values the backend
+ * accepts for the Small Moving service (0 = few specific items, 1 = single
+ * room/dorm), so the UI can't produce an invalid value by construction.
  */
-export function Step1MoveType({ options, value, onSelectMoveType }: Step1MoveTypeProps) {
+export function Step1MoveType({ value, onSelectRoomsToMove }: Step1MoveTypeProps) {
   const { colors } = useTheme();
-
-  const handleChange = (id: number) => {
-    const selected = options.find((option) => option.id === id);
-    if (selected) onSelectMoveType(selected);
-  };
 
   return (
     <View>
@@ -35,9 +34,9 @@ export function Step1MoveType({ options, value, onSelectMoveType }: Step1MoveTyp
         What are you moving? This helps us tailor the rest of your request.
       </Text>
       <PillGroup
-        options={options.map((option) => ({ label: option.displayName, value: option.id }))}
-        value={value?.id ?? null}
-        onChange={handleChange}
+        options={SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS}
+        value={value}
+        onChange={onSelectRoomsToMove}
         optionsDirection="column"
       />
     </View>

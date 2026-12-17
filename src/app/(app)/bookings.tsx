@@ -1,90 +1,99 @@
-import React, { useEffect } from 'react';
+import React, { useState } from 'react';
+import { View, StyleSheet, FlatList } from 'react-native';
 import { useRouter } from 'expo-router';
-import { EmptyBookingsView } from '../../components/bookings';
-import { ActiveRequestBiddingFeed, Bid } from '../../components/bidding';
-import { useAppDispatch, useAppSelector } from '../../store';
+import { Container, Text } from '../../components/ui';
 import {
-  selectActiveOpenRequest,
+  BookingsTabBar,
+  BookingsSegment,
+  UpcomingBookingCard,
+  UpcomingEmptyState,
+  HistoryEmptyState,
+} from '../../components/bookings';
+import { useAppSelector } from '../../store';
+import {
+  selectConfirmedBookings,
   selectOpenRequestsLoading,
+  OpenRequest,
 } from '../../store/slices/openRequestSlice';
-import {
-  fetchBidsForRfq,
-  selectBidsForRfq,
-  selectBidsLoading,
-  selectBidsError,
-  markBidAcceptedLocally,
-  removeBidLocally,
-} from '../../store/slices/bidSlice';
+import { SPACING } from '../../constants';
 
 /**
- * Bookings tab root: dynamically renders one of two states depending on
- * whether the customer currently has an active moving request out for
- * bids, instead of hardcoding a single static layout:
- *   - no active request -> `<EmptyBookingsView />`
- *     ("No Bookings Yet" + create-a-booking entry points).
- *   - an active request exists -> `<ActiveRequestBiddingFeed />`
- *     (live auction banner, route/date/specialty-item summary card, and
- *     the scrollable Accept/Decline quote feed).
+ * Bookings tab root: a 2-segment `Upcoming`/`History` toggle.
+ *   - `Upcoming` -> every `CONFIRMED` RFQ (today or future), rendered as
+ *     `UpcomingBookingCard`s with the accepted-bid mover summary.
+ *   - `History` -> always empty right now; there's no backend endpoint
+ *     for completed/cancelled/expired moves yet (see `HistoryEmptyState`).
  *
- * Both the active request (`openRequestSlice`, kept warm by `OpenRequestSync`
- * in app/_layout.tsx) and its bids (`bidSlice`, fetched here on demand) come
- * entirely from Redux — no local mock/simulated data.
+ * The in-progress "out for bids" flow (OPEN/BIDDING RFQs) now lives on the
+ * Home tab's "Open Requests" section + `/(app)/open-request-feed`, so this
+ * screen no longer doubles as the live-bidding view.
  */
 export default function BookingsScreen() {
   const router = useRouter();
-  const dispatch = useAppDispatch();
+  const [segment, setSegment] = useState<BookingsSegment>('upcoming');
 
-  const activeRequest = useAppSelector(selectActiveOpenRequest);
+  const confirmedBookings = useAppSelector(selectConfirmedBookings);
   const openRequestsLoading = useAppSelector(selectOpenRequestsLoading);
-  const bids = useAppSelector(selectBidsForRfq(activeRequest?.id));
-  const bidsLoading = useAppSelector(selectBidsLoading);
-  const bidsError = useAppSelector(selectBidsError);
-
-  useEffect(() => {
-    if (activeRequest?.id) {
-      dispatch(fetchBidsForRfq(activeRequest.id));
-    }
-  }, [dispatch, activeRequest?.id]);
 
   const handleCreateBooking = () => {
-    router.push('/moving-request');
+    router.push('/(app)/explore');
   };
 
-  const handleAcceptBid = (bid: Bid) => {
-    if (!activeRequest) return;
-    dispatch(markBidAcceptedLocally({ rfqId: activeRequest.id, bidId: bid.id }));
+  const handleMessageMover = () => {
+    router.push('/(app)/chat');
   };
 
-  const handleDeclineBid = (bid: Bid) => {
-    if (!activeRequest) return;
-    dispatch(removeBidLocally({ rfqId: activeRequest.id, bidId: bid.id }));
+  const handleViewDetails = (rfq: OpenRequest) => {
+    router.push({ pathname: '/(app)/move-details', params: { rfqId: rfq.id } });
   };
 
-  // Still resolving whether an open request exists — render nothing (or a
-  // spinner) rather than flashing the empty state first.
-  if (openRequestsLoading && !activeRequest) {
+  if (openRequestsLoading && confirmedBookings.length === 0) {
     return null;
   }
 
-  if (!activeRequest) {
-    return <EmptyBookingsView onCreateBooking={handleCreateBooking} />;
-  }
-
   return (
-    <ActiveRequestBiddingFeed
-      request={{
-        fromAddress: activeRequest.originAddress.formattedAddress,
-        toAddress: activeRequest.destinationAddress.formattedAddress,
-        moveDate: activeRequest.moveDate,
-        specialtyItemLabel: activeRequest.specialtyItems[0]
-          ? `${activeRequest.specialtyItems[0].quantity}x ${activeRequest.specialtyItems[0].itemName}`
-          : undefined,
-      }}
-      bids={bids}
-      loading={bidsLoading}
-      error={bidsError}
-      onAcceptBid={handleAcceptBid}
-      onDeclineBid={handleDeclineBid}
-    />
+    <Container>
+      <View style={styles.header}>
+        <Text variant="title">My Bookings</Text>
+      </View>
+
+      <BookingsTabBar
+        segment={segment}
+        onChange={setSegment}
+        upcomingCount={confirmedBookings.length}
+      />
+
+      {segment === 'upcoming' ? (
+        confirmedBookings.length === 0 ? (
+          <UpcomingEmptyState onCreateBooking={handleCreateBooking} />
+        ) : (
+          <FlatList
+            data={confirmedBookings}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.listContent}
+            renderItem={({ item }) => (
+              <UpcomingBookingCard
+                rfq={item}
+                onMessage={handleMessageMover}
+                onViewDetails={() => handleViewDetails(item)}
+              />
+            )}
+          />
+        )
+      ) : (
+        <HistoryEmptyState />
+      )}
+    </Container>
   );
 }
+
+const styles = StyleSheet.create({
+  header: {
+    marginBottom: SPACING.md,
+  },
+  listContent: {
+    gap: SPACING.md,
+    paddingVertical: SPACING.md,
+    paddingBottom: SPACING.xl,
+  },
+});

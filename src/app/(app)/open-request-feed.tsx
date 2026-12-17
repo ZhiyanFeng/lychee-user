@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActiveRequestBiddingFeed, Bid } from '../../components/bidding';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
@@ -13,19 +13,20 @@ import {
 import { selectOpenRequests } from '../../store/slices/openRequestSlice';
 
 /**
- * Route entry for the "Active Request & Bidding Feed" screen — kept thin
- * per expo-router convention; all display logic lives in
- * `<ActiveRequestBiddingFeed />`. This component is the data-fetching glue:
- * reads `rfqId` from the URL (set by `BookingFlow` on submit, e.g.
- * `/moving-request/bids?rfqId=...`), loads that RFQ's bids from
+ * Open Requests' "Active Request & Bidding Feed" screen — reached from the
+ * Home tab's "Open Requests" section (tapping any `OPEN`/`BIDDING` RFQ
+ * row). Reads `rfqId` from the URL, loads that RFQ's bids from
  * `GET /rfq/{rfqId}`, and derives the "Request Blueprint" summary from the
  * matching entry already cached in `openRequestSlice` (populated by
  * `OpenRequestSync` in app/_layout.tsx) — no extra network call needed for
- * the addresses/date shown at the top of the feed.
+ * the addresses/date shown at the top of the feed. This replaces the old
+ * standalone `/moving-request/bids` route (deleted — it only ever showed
+ * the single "active" request, not an arbitrary rfqId).
  */
-export default function BidsRoute() {
+export default function OpenRequestFeedScreen() {
   const { rfqId } = useLocalSearchParams<{ rfqId?: string }>();
   const dispatch = useAppDispatch();
+  const router = useRouter();
 
   const bids = useAppSelector(selectBidsForRfq(rfqId));
   const loading = useAppSelector(selectBidsLoading);
@@ -65,6 +66,30 @@ export default function BidsRoute() {
     dispatch(removeBidLocally({ rfqId, bidId: bid.id }));
   };
 
+  const handleViewBidDetail = (bid: Bid) => {
+    // Pass this screen's own `rfqId` (from the URL) rather than `bid.rfqId`
+    // — it's guaranteed to be the id this feed is actually showing, so Bid
+    // Detail's back button can navigate straight back here without
+    // depending on Tab navigator back-stack semantics (which resolve to the
+    // default/Home tab, not this screen) or on the bid payload reliably
+    // echoing its own rfqId.
+    router.push({
+      pathname: '/(app)/bid-detail',
+      params: { bidId: bid.id, rfqId },
+    });
+  };
+
+  const handleViewMoverReviews = (bid: Bid) => {
+    router.push({
+      pathname: '/(app)/mover-reviews',
+      params: {
+        moverId: bid.moverId,
+        returnTo: '/(app)/open-request-feed',
+        returnParams: JSON.stringify({ rfqId }),
+      },
+    });
+  };
+
   return (
     <ActiveRequestBiddingFeed
       request={request}
@@ -73,6 +98,8 @@ export default function BidsRoute() {
       error={error}
       onAcceptBid={handleAcceptBid}
       onDeclineBid={handleDeclineBid}
+      onViewBidDetail={handleViewBidDetail}
+      onViewMoverReviews={handleViewMoverReviews}
     />
   );
 }

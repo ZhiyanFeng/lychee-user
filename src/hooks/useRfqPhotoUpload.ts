@@ -53,7 +53,7 @@ function inferFileType(mimeType: string | undefined, fileName: string): string {
  * callback would.
  *
  * @param initialPhotos Rehydrates both `photos` state and the metadata ref
- * from a previously-persisted draft (see `smallMovingRequestSlice`) — e.g.
+ * from a previously-persisted draft (see `movingRequestSlice`) — e.g.
  * after the wizard remounts on returning from the profile-creation detour.
  * Without this, a photo mid-upload/errored when the user navigated away
  * would silently vanish, and "Retry" on a restored errored photo wouldn't

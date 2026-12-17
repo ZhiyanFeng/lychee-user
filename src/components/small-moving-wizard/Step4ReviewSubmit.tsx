@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Image, StyleSheet, Pressable } from 'react-native';
-import { Text, formatMoveScopeLabel } from '../ui';
-import type { MoveScopeOption } from '../ui';
+import { Text, formatPropertyTypeLabel } from '../ui';
+import type { PropertyTypeOption } from '../ui';
 import type { AddressDetails } from '../../store/slices/movingRequestSlice';
 import type { RfqPhotoItem } from '../../hooks/useRfqPhotoUpload';
 import { useTheme } from '../../hooks';
@@ -9,11 +9,14 @@ import { formatDisplayDate } from '../../utils/date';
 import { SPACING, FONT_SIZES } from '../../constants';
 
 interface Step4ReviewSubmitProps {
-  moveType: MoveScopeOption | null;
+  /** Precomputed display label for the RFQ-level `roomsToMove` choice
+   *  (e.g. "Single Room / Dorm") — see `SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS`
+   *  in `Step1MoveType`. */
+  roomsToMoveLabel: string | null;
   fromAddress: AddressDetails | null;
   toAddress: AddressDetails | null;
-  pickupMoveScope: MoveScopeOption | null;
-  destinationMoveScope: MoveScopeOption | null;
+  pickupPropertyType: PropertyTypeOption | null;
+  destinationPropertyType: PropertyTypeOption | null;
   moveDate: string;
   timeWindow: string;
   notes: string;
@@ -36,8 +39,8 @@ interface Step4ReviewSubmitProps {
 
 /**
  * Step 5 of `SmallMovingWizardScreen`: a read-only summary of everything
- * captured in Steps 1-4 (the move-type choice, plus the same
- * address/move-scope/access details/schedule fields as the Residential
+ * captured in Steps 1-4 (the `roomsToMove` choice, plus the same
+ * address/property-type/access details/schedule fields as the Residential
  * wizard's `Step3Review`) plus the uploaded photo thumbnails, with "Edit"
  * shortcuts jumping back to any earlier step. The final Submit RFQ action
  * is rendered by the parent's sticky bottom footer (see
@@ -45,11 +48,11 @@ interface Step4ReviewSubmitProps {
  * of the screen while this summary scrolls.
  */
 export function Step4ReviewSubmit({
-  moveType,
+  roomsToMoveLabel,
   fromAddress,
   toAddress,
-  pickupMoveScope,
-  destinationMoveScope,
+  pickupPropertyType,
+  destinationPropertyType,
   moveDate,
   timeWindow,
   notes,
@@ -64,9 +67,9 @@ export function Step4ReviewSubmit({
 }: Step4ReviewSubmitProps) {
   const { colors } = useTheme();
   const uploadedPhotos = photos.filter((p) => p.status === 'uploaded');
-  const pickupLabel = pickupMoveScope ? ` (${formatMoveScopeLabel(pickupMoveScope)})` : '';
-  const dropoffLabel = destinationMoveScope
-    ? ` (${formatMoveScopeLabel(destinationMoveScope)})`
+  const pickupLabel = pickupPropertyType ? ` (${formatPropertyTypeLabel(pickupPropertyType)})` : '';
+  const dropoffLabel = destinationPropertyType
+    ? ` (${formatPropertyTypeLabel(destinationPropertyType)})`
     : '';
 
   return (
@@ -82,7 +85,7 @@ export function Step4ReviewSubmit({
             </Text>
           </Pressable>
         </View>
-        <Text variant="body">{moveType?.displayName ?? '—'}</Text>
+        <Text variant="body">{roomsToMoveLabel ?? '—'}</Text>
       </View>
 
       <View style={[styles.card, { borderColor: colors.border }]}>
