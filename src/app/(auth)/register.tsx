@@ -40,7 +40,17 @@ export default function RegisterScreen() {
     setLoading(true);
 
     try {
-      await signUp(email, password);
+      const { nextStep } = await signUp(email, password);
+      if (nextStep === 'CONFIRM_SIGN_UP') {
+        // Cognito requires a verification code (emailed to the address just
+        // submitted) before the account can sign in — unlike the previous
+        // Firebase flow, which signed the user in immediately.
+        router.push({
+          pathname: '/(auth)/confirm-sign-up',
+          params: { email, returnTo: (returnTo as string) || undefined },
+        });
+        return;
+      }
       // Explicit navigation is required here rather than relying on
       // index.tsx's auth-state-listener redirect — a guest reaching this
       // screen mid-wizard (e.g. from the Small Moving Submit gate) never

@@ -124,7 +124,7 @@ export function SmallMovingWizardScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { serviceId: serviceIdParam } = useLocalSearchParams<{ serviceId?: string }>();
-  const { user: firebaseUser } = useAuth();
+  const { user: cognitoUser } = useAuth();
   const backendUser = useAppSelector(selectUser);
   const userExists = useAppSelector(selectUserExists);
 
@@ -463,10 +463,10 @@ export function SmallMovingWizardScreen() {
     } as any);
   };
 
-  // Navigates to Sign Up for a guest (no Firebase account at all) who tries
+  // Navigates to Sign Up for a guest (no Cognito account at all) who tries
   // to submit — this is a step *before* `handleCreateProfile` above, since
   // there's no backend `users` row to even check without a signed-in
-  // Firebase user. Same draft-snapshot + `returnTo` mechanism: after
+  // Cognito user. Same draft-snapshot + `returnTo` mechanism: after
   // registering, `register.tsx` sends them straight back here (Step 5),
   // where tapping "Submit RFQ" again naturally falls through to the
   // profile-completion gate if they still don't have a `users` row.
@@ -490,12 +490,12 @@ export function SmallMovingWizardScreen() {
       return;
     }
 
-    // Require a Firebase account before anything else — this wizard is
+    // Require a Cognito account before anything else — this wizard is
     // browsable as a guest, but there's nothing to check/create a `users`
     // row against without one. Checked ahead of the profile-completion gate
     // below, since `userExists` is meaningless (and `fetchUser()` would
     // just fail unauthenticated) for a signed-out visitor.
-    if (!firebaseUser) {
+    if (!cognitoUser) {
       setFormError('Please create an account before submitting a move request.');
       handleRegister(); // persists the draft before navigating away
       return;
@@ -568,7 +568,7 @@ export function SmallMovingWizardScreen() {
     }
   };
 
-  const needsAuth = !firebaseUser;
+  const needsAuth = !cognitoUser;
   const needsProfile = userExists === false;
 
   return (

@@ -8,7 +8,7 @@ import { API_ENDPOINTS } from '../constants';
  * Push-notification device-token lifecycle for this app's single backend
  * endpoint pair: `POST /notifications/devices` (register/upsert the
  * caller's current token) and `DELETE /notifications/devices?fcmToken=...`
- * (remove it). The backend derives the `USER` identity from the Firebase ID
+ * (remove it). The backend derives the `USER` identity from the Cognito ID
  * token that `apiService`'s request interceptor already attaches, so these
  * calls never need to pass a user id themselves.
  *
@@ -108,7 +108,7 @@ export async function registerPushToken(): Promise<void> {
 
 /**
  * Removes this device's current push token from the backend. Must be
- * called BEFORE clearing the Firebase Auth session (so `apiService` still
+ * called BEFORE clearing the Cognito Auth session (so `apiService` still
  * has a valid ID token to attach as the Bearer credential) — otherwise the
  * DELETE request is unauthenticated and the token lingers server-side,
  * continuing to receive alerts for an account no longer signed in here.

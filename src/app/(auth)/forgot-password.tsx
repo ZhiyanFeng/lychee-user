@@ -48,11 +48,17 @@ export default function ForgotPasswordScreen() {
               Check Your Email
             </CustomText>
             <CustomText variant="body" style={[styles.centeredText, { color: colors.text }]}>
-              We've sent password reset instructions to {email}
+              We've sent a password reset code to {email}
             </CustomText>
+            <Button
+              title="Enter Code"
+              onPress={() => router.push({ pathname: '/(auth)/reset-password', params: { email } })}
+              style={styles.button}
+            />
             <Button
               title="Back to Login"
               onPress={() => router.push('/(auth)/login')}
+              variant="outline"
               style={styles.button}
             />
           </Layout>

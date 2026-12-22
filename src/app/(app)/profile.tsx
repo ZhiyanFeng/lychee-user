@@ -23,7 +23,7 @@ export default function ProfileScreen() {
   const fullName = useAppSelector(selectUserFullName);
 
   // Prefer the backend `users` row (the source of truth once it exists);
-  // fall back to the Firebase/Google account for people who haven't
+  // fall back to the Cognito/Google account for people who haven't
   // completed their profile yet.
   const displayName = fullName || user?.displayName || 'User';
   const displayEmail = backendUser?.email || user?.email || '';
@@ -32,7 +32,7 @@ export default function ProfileScreen() {
   const handleSignOut = async () => {
     setLoading(true);
     try {
-      // `signOut()` from useAuth() wraps the Firebase `auth().signOut()` call
+      // `signOut()` from useAuth() wraps Amplify's `signOut()` call
       // (see src/contexts/AuthContext.tsx) — invalidates the active JWT
       // session so subsequent API requests no longer attach a valid token.
       await signOut();

@@ -22,12 +22,12 @@ import {
  *
  * Two modes, chosen from `selectUserExists`:
  *   - exists === false  -> "Complete your profile": the person is signed in via
- *     Firebase but has no `users` row yet. Pre-fill first/last name + email
- *     from the Google/Firebase account and POST to create the row.
+ *     Cognito but has no `users` row yet. Pre-fill first/last name + email
+ *     from the Google/Cognito account and POST to create the row.
  *   - exists === true   -> "Edit profile": pre-fill from the backend row and
  *     PUT to update it.
  *
- * Email is shown read-only in both modes — it's the Firebase identity and
+ * Email is shown read-only in both modes — it's the Cognito identity and
  * the backend derives/validates it from the ID token, so letting the user
  * edit it here would just desync the two.
  */
@@ -35,7 +35,7 @@ export default function EditProfileScreen() {
   const router = useRouter();
   const colors = useColors();
   const dispatch = useAppDispatch();
-  const { user: firebaseUser } = useAuth();
+  const { user: cognitoUser } = useAuth();
   // Set by a wizard's `handleCreateProfile` (e.g. `SmallMovingWizardScreen`,
   // `BookingFlow`) to the exact route it came from. Preferred over
   // `router.back()`: with multiple wizards sharing similarly-titled steps,
@@ -64,12 +64,12 @@ export default function EditProfileScreen() {
   // Best-effort split of the Google display name ("Jane Q Doe" -> "Jane" /
   // "Q Doe") used only as a pre-fill for create mode; the user can correct it.
   const googleName = useMemo(() => {
-    const parts = (firebaseUser?.displayName ?? '').trim().split(/\s+/).filter(Boolean);
+    const parts = (cognitoUser?.displayName ?? '').trim().split(/\s+/).filter(Boolean);
     return {
       first: parts[0] ?? '',
       last: parts.slice(1).join(' '),
     };
-  }, [firebaseUser?.displayName]);
+  }, [cognitoUser?.displayName]);
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -85,8 +85,8 @@ export default function EditProfileScreen() {
   // still null), make sure the lookup has been kicked off. The thunk's
   // `condition` makes this a no-op when data is already loaded/in flight.
   useEffect(() => {
-    if (firebaseUser) dispatch(fetchUser());
-  }, [dispatch, firebaseUser]);
+    if (cognitoUser) dispatch(fetchUser());
+  }, [dispatch, cognitoUser]);
 
   // Seed the form once we know which mode we're in. Re-seeds if the backend
   // row arrives after mount (e.g. slow network), but never clobbers edits
@@ -105,7 +105,7 @@ export default function EditProfileScreen() {
     }
   }, [exists, backendUser, googleName.first, googleName.last]);
 
-  const email = backendUser?.email || firebaseUser?.email || '';
+  const email = backendUser?.email || cognitoUser?.email || '';
 
   const validate = (): string | null => {
     if (!firstName.trim()) return 'First name is required';

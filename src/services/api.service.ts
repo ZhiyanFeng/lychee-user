@@ -1,7 +1,6 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
-import { getIdToken } from '@react-native-firebase/auth';
+import { fetchAuthSession } from 'aws-amplify/auth';
 import { API_BASE_URL } from '../constants';
-import { firebaseAuth } from '../config/firebase';
 
 class ApiService {
   private client: AxiosInstance;
@@ -22,13 +21,15 @@ class ApiService {
     // Request interceptor
     this.client.interceptors.request.use(
       async (config) => {
-        // Attach the current Firebase ID token so the backend can identify
+        // Attach the current Cognito ID token so the backend can identify
         // the caller — required for user-scoped endpoints (/user/profile).
-        // Firebase caches the token and only hits the network to refresh it
-        // when it's expired, so this is cheap on every request.
-        const currentUser = firebaseAuth.currentUser;
-        if (currentUser) {
-          const token = await getIdToken(currentUser);
+        // fetchAuthSession() caches the session and only hits the network
+        // to refresh it when the token is expired, so this is cheap on
+        // every request. Resolves with no tokens (not a throw) when there's
+        // no signed-in user, which is why we check before attaching.
+        const { tokens } = await fetchAuthSession();
+        const token = tokens?.idToken?.toString();
+        if (token) {
           config.headers = config.headers ?? {};
           config.headers.Authorization = `Bearer ${token}`;
         }

@@ -11,19 +11,13 @@ export const API_BASE_URL = __DEV__
   : 'https://api.production.com';
 
 // App constants
-export const APP_NAME = 'LycheeTech Moving App';
+export const APP_NAME = 'Lychee Move';
 export const APP_VERSION = '1.0.0';
 
-// OAuth Web Client ID (from google-services.json, client_type: 3)
-// Required by Google Sign-In / Credential Manager to obtain an ID token
-// that can be exchanged for a Firebase credential.
-export const GOOGLE_WEB_CLIENT_ID =
-  '189604015221-8tn5thui260p0qkf9qd2mkv7mejha6qb.apps.googleusercontent.com';
-
 // Google Places API key for address autocomplete (moving-request wizard).
-// NOTE: This must be a separate key from GOOGLE_WEB_CLIENT_ID above — that
-// one is an OAuth client ID for Firebase/Google Sign-In, this is a Places API
-// key from Google Cloud Console with "Places API (New)" enabled.
+// NOTE: This is unrelated to Google Sign-In (now a Cognito Hosted UI/OAuth
+// federated flow — see AuthContext) — this is a Places API key from Google
+// Cloud Console with "Places API (New)" enabled.
 //
 // Used via direct REST calls to `places.googleapis.com/v1` (see
 // `src/services/placesService.ts`), NOT the native `react-native-google-places-sdk`
@@ -51,7 +45,7 @@ export const STORAGE_KEYS = {
 
 // API endpoints
 export const API_ENDPOINTS = {
-  // NOTE: No LOGIN/REGISTER here — those are handled entirely by Firebase
+  // NOTE: No LOGIN/REGISTER here — those are handled entirely by Cognito
   // (see AuthContext/useAuth), not this backend. LOGOUT is kept in case the
   // backend needs to invalidate a server-side session/refresh token on
   // sign-out; remove it too if that's not the case.

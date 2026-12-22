@@ -15,7 +15,7 @@ import { reactotronRedux } from 'reactotron-redux';
  * run `adb reverse tcp:9090 tcp:9090` (Android) so it can reach your machine.
  */
 const reactotron = Reactotron.configure({
-  name: 'LycheeTech Moving App',
+  name: 'Lychee Move',
 })
   .useReactNative({
     networking: true, // logs fetch/axios requests+responses

@@ -125,7 +125,7 @@ export function BookingFlow() {
   const submitError = useAppSelector(selectSubmitError);
   const userExists = useAppSelector(selectUserExists);
   const backendUser = useAppSelector(selectUser);
-  const { user: firebaseUser } = useAuth();
+  const { user: cognitoUser } = useAuth();
 
   const [step, setStep] = useState(savedWizardStep || 1);
   const [fromAddress, setFromAddress] = useState<AddressDetails | null>(savedFromAddress);
@@ -373,10 +373,10 @@ export function BookingFlow() {
     } as any);
   };
 
-  // Navigates to Sign Up for a guest (no Firebase account at all) who tries
+  // Navigates to Sign Up for a guest (no Cognito account at all) who tries
   // to submit — checked ahead of `handleCreateProfile`'s profile-completion
   // gate, since there's no backend `users` row to even check without a
-  // signed-in Firebase user. Same draft-snapshot + `returnTo` mechanism as
+  // signed-in Cognito user. Same draft-snapshot + `returnTo` mechanism as
   // `SmallMovingWizardScreen.handleRegister`: after registering,
   // `register.tsx` sends them straight back to Step 3 (Review & Submit).
   const handleRegister = () => {
@@ -455,12 +455,12 @@ export function BookingFlow() {
       return;
     }
 
-    // Require a Firebase account before anything else — this wizard is
+    // Require a Cognito account before anything else — this wizard is
     // browsable as a guest, but there's nothing to check/create a `users`
     // row against without one. Checked ahead of the profile-completion gate
     // below, since `userExists` is meaningless (and `fetchUser()` would
     // just fail unauthenticated) for a signed-out visitor.
-    if (!firebaseUser) {
+    if (!cognitoUser) {
       setFormError('Please create an account before submitting a move request.');
       handleRegister(); // persists the draft before navigating away
       return;
@@ -533,7 +533,7 @@ export function BookingFlow() {
     }
   };
 
-  const needsAuth = !firebaseUser;
+  const needsAuth = !cognitoUser;
   const needsProfile = userExists === false;
 
   return (

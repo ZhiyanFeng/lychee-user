@@ -1,11 +1,12 @@
 {
   "expo": {
-    "name": "lychee moving",
+    "name": "Lychee Move",
     "slug": "lychee-user",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./src/assets/icon.png",
     "userInterfaceStyle": "light",
+    "scheme": "lycheemoveuser",
 
     "splash": {
       "image": "./src/assets/splash-icon.png",
@@ -45,7 +46,6 @@
         }
       ],
       "@react-native-firebase/app",
-      "@react-native-firebase/auth",
       "@react-native-firebase/crashlytics",
       [
         "expo-notifications",

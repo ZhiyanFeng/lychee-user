@@ -29,7 +29,7 @@ interface UserState {
   // null  = not checked yet
   // true  = row exists in the `users` table
   // false = confirmed missing (GET /user/profile returned 404) — the user is
-  //         authenticated via Firebase but hasn't completed their profile.
+  //         authenticated via Cognito but hasn't completed their profile.
   exists: boolean | null;
 }
 
