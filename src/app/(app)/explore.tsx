@@ -1,13 +1,15 @@
-import React, { useEffect } from 'react';
+import React, { useCallback } from 'react';
 import { View, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Container, Text, Layout } from '../../components/ui';
-import { useColors } from '../../hooks/useColors';
-import { spacing } from '../../../themes';
+import { useFocusEffect } from '@react-navigation/native';
+import { Text } from '../../components/ui';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchServices, selectServices, MovingService } from '../../store/slices/servicesSlice';
 import { fetchRfqLookups } from '../../store/slices/rfqLookupsSlice';
+import { fetchBidsForRfq, selectBidsForRfq } from '../../store/slices/bidSlice';
+import { selectBiddingRequests } from '../../store/slices/openRequestSlice';
 import {
   resetMovingRequest,
   setServiceId,
@@ -17,21 +19,48 @@ import {
   type ActiveWizard,
 } from '../../store/slices/movingRequestSlice';
 
-// Local icon lookup keyed by `moving_services.code`, since the backend row
-// has no icon column.
-const SERVICE_ICONS: Record<string, string> = {
-  RESIDENTIAL_MOVING: '🏠',
-  SMALL_MOVING: '📦',
-  TRASH_GARBAGE: 'dump-truck', // rendered via MaterialCommunityIcons
-  PICKUP_DROPOFF: '🚗',
-  COMMERCIAL_MOVING: '🏢',
-  STORAGE_SOLUTIONS: '📥',
-  ASSEMBLY_DISASSEMBLY: 'hammer-wrench', // rendered via MaterialCommunityIcons
-};
-
-// Codes whose `SERVICE_ICONS` value is a MaterialCommunityIcons glyph name
-// rather than an emoji, so `renderIcon` knows which renderer to use.
-const VECTOR_ICON_CODES = new Set(['dump-truck', 'hammer-wrench']);
+/**
+ * Fixed "Select a Service" tiles — unlike the old screen (which rendered
+ * one card per `moving_services` row returned by the backend), product
+ * only wants these 3 promoted here; everything else the backend may also
+ * return (trash/garbage, pickup/dropoff, commercial, storage) stays
+ * reachable elsewhere rather than cluttering this screen. `code` is
+ * matched against the fetched `services` list purely to resolve the
+ * numeric `serviceId` the RFQ wizard requires.
+ */
+const SERVICE_CARDS: {
+  code: string;
+  title: string;
+  subtitle: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  iconColor: string;
+  badgeColor: string;
+}[] = [
+  {
+    code: 'RESIDENTIAL_MOVING',
+    title: 'Residential Moving',
+    subtitle: 'Full-home & apartment moves with truck and crew',
+    icon: 'home-outline',
+    iconColor: '#2563EB',
+    badgeColor: '#EFF6FF',
+  },
+  {
+    code: 'SMALL_MOVING',
+    title: 'Small Moving & Delivery',
+    subtitle: 'Furniture, appliances, store & Marketplace pickups',
+    icon: 'cube-outline',
+    iconColor: '#D97706',
+    badgeColor: '#FEF3C7',
+  },
+  {
+    code: 'ASSEMBLY_DISASSEMBLY',
+    title: 'Furniture Assembly',
+    subtitle: 'IKEA, beds, wardrobes, desks & gym equipment setup',
+    icon: 'build-outline',
+    iconColor: '#7C3AED',
+    badgeColor: '#F3E8FF',
+  },
+];
 
 // Services that kick off a step-by-step moving-request wizard when tapped.
 const SERVICE_ROUTES: Record<string, string> = {
@@ -49,15 +78,16 @@ const SERVICE_WIZARDS: Record<string, Exclude<ActiveWizard, null>> = {
 };
 
 export default function ExploreScreen() {
-  const colors = useColors();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const services = useAppSelector(selectServices);
   const activeWizard = useAppSelector(selectActiveWizard);
   const hasDraftData = useAppSelector(selectHasDraftData);
-  const { loading, error } = useAppSelector((state) => state.services);
+  const biddingRequests = useAppSelector(selectBiddingRequests);
+  const activeRfq = biddingRequests[0] ?? null;
+  const bidCount = useAppSelector(selectBidsForRfq(activeRfq?.id)).length;
 
-  useEffect(() => {
+  React.useEffect(() => {
     dispatch(fetchServices());
     // Pre-warms the "create RFQ" wizard lookups (propertyTypes/parkingTypes/
     // geography) so they're already loaded by the time the user reaches the
@@ -65,6 +95,17 @@ export default function ExploreScreen() {
     // if already fetched/in flight).
     dispatch(fetchRfqLookups());
   }, [dispatch]);
+
+  // Keeps the active-quote card's bid count fresh (mirrors Home's own
+  // refetch-on-focus — see index.tsx) without requiring the user to have
+  // already opened that RFQ's Live Bidding Feed once to warm the cache.
+  useFocusEffect(
+    useCallback(() => {
+      if (activeRfq) {
+        dispatch(fetchBidsForRfq(activeRfq.id));
+      }
+    }, [dispatch, activeRfq])
+  );
 
   // Shared by both branches of `handleServicePress` below: stores which
   // service/wizard was picked and navigates to its route. Pulled out so
@@ -74,10 +115,10 @@ export default function ExploreScreen() {
   // in-progress wizard, so its draft survives the round trip.
   const proceedToService = (
     service: MovingService,
+    route: string,
     wizard?: Exclude<ActiveWizard, null>,
     shouldReset?: boolean
   ) => {
-    const route = SERVICE_ROUTES[service.code];
     if (wizard) {
       if (shouldReset) {
         dispatch(resetMovingRequest());
@@ -91,10 +132,22 @@ export default function ExploreScreen() {
     router.push({ pathname: route, params: { serviceId: String(service.id) } } as any);
   };
 
-  const handleServicePress = (service: MovingService) => {
-    const route = SERVICE_ROUTES[service.code];
-    if (!route) return;
-    const wizard = SERVICE_WIZARDS[service.code];
+  const handleServicePress = (code: string) => {
+    const route = SERVICE_ROUTES[code];
+    if (!route) {
+      // No wizard built yet for this service (e.g. Furniture Assembly) —
+      // tell the user rather than silently doing nothing.
+      Alert.alert('Coming soon', "This service isn't available to book yet — check back soon!");
+      return;
+    }
+    const service = services.find((s) => s.code === code);
+    if (!service) {
+      // Services list hasn't loaded yet (or the backend doesn't have this
+      // code registered) — nothing we can navigate to with a real serviceId.
+      Alert.alert('Please try again', "We're still loading services — try again in a moment.");
+      return;
+    }
+    const wizard = SERVICE_WIZARDS[code];
     if (wizard) {
       // Only one wizard's draft can be resumable at a time once they share
       // one Redux tree. Reset only when the tapped service belongs to a
@@ -120,13 +173,13 @@ export default function ExploreScreen() {
             {
               text: 'Discard',
               style: 'destructive',
-              onPress: () => proceedToService(service, wizard, true),
+              onPress: () => proceedToService(service, route, wizard, true),
             },
           ]
         );
         return;
       }
-      proceedToService(service, wizard, needsReset);
+      proceedToService(service, route, wizard, needsReset);
       return;
     }
     // Other wizards (not yet wired to a shared draft) just get handed off
@@ -134,97 +187,204 @@ export default function ExploreScreen() {
     router.push({ pathname: route, params: { serviceId: String(service.id) } } as any);
   };
 
-  const renderIcon = (code: string) => {
-    const icon = SERVICE_ICONS[code];
-    if (icon && VECTOR_ICON_CODES.has(icon)) {
-      return (
-        <MaterialCommunityIcons
-          name={icon as any}
-          size={48}
-          color={colors.primary}
-          style={styles.serviceIconVector}
-        />
-      );
-    }
-    return <Text style={styles.serviceIcon}>{icon ?? '📦'}</Text>;
+  const handleOpenActiveQuote = () => {
+    if (!activeRfq) return;
+    router.push({ pathname: '/(app)/open-request-feed', params: { rfqId: activeRfq.id } });
   };
 
   return (
-    <Container>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-        <Layout spacing={spacing.lg}>
-          <Text variant="title">Explore Services</Text>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <Text style={styles.title}>Explore Services</Text>
+        <Text style={styles.subtitle}>Compare upfront quotes from verified local movers</Text>
 
-          {loading && (
-            <Text variant="caption" style={{ color: colors.text }}>
-              Loading services...
-            </Text>
-          )}
+        {/* Active quote status card — only rendered when the user has an
+            open/bidding RFQ; no placeholder/promo banner otherwise. */}
+        {activeRfq ? (
+          <TouchableOpacity
+            style={styles.activeQuoteCard}
+            onPress={handleOpenActiveQuote}
+            activeOpacity={0.7}
+          >
+            <View style={styles.activeQuoteTextColumn}>
+              <Text style={styles.activeQuoteTitle} numberOfLines={1}>
+                Active Quote: {activeRfq.serviceName}
+              </Text>
+              <Text style={styles.activeQuoteSubtitle}>
+                {bidCount} Bid{bidCount === 1 ? '' : 's'} Received
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color="#2563EB" />
+          </TouchableOpacity>
+        ) : null}
 
-          {error && (
-            <Text variant="caption" style={{ color: '#FF3B30' }}>
-              {error}
-            </Text>
-          )}
-
-          {!loading && !error && services.length === 0 && (
-            <Text variant="caption" style={{ color: colors.text, opacity: 0.7 }}>
-              No services available right now.
-            </Text>
-          )}
-
-          {services.map((service) => {
-            const isPressable = Boolean(SERVICE_ROUTES[service.code]);
-            const CardWrapper = isPressable ? TouchableOpacity : View;
-            return (
-              <CardWrapper
-                key={service.id}
-                style={[styles.serviceCard, { borderColor: colors.border }]}
-                {...(isPressable
-                  ? { onPress: () => handleServicePress(service), activeOpacity: 0.7 }
-                  : {})}
-              >
-                {renderIcon(service.code)}
-                <Text variant="body" style={styles.serviceTitle}>{service.name}</Text>
-                <Text variant="caption" style={[styles.serviceDescription, { color: colors.text }]}>
-                  {service.description}
+        {/* Select a Service */}
+        <Text style={styles.sectionTitle}>Select a Service</Text>
+        <View style={styles.serviceList}>
+          {SERVICE_CARDS.map((card) => (
+            <TouchableOpacity
+              key={card.code}
+              style={styles.serviceCard}
+              onPress={() => handleServicePress(card.code)}
+              activeOpacity={0.7}
+            >
+              <View style={[styles.iconBadge, { backgroundColor: card.badgeColor }]}>
+                <Ionicons name={card.icon} size={26} color={card.iconColor} />
+              </View>
+              <View style={styles.serviceTextColumn}>
+                <Text style={styles.serviceTitle}>{card.title}</Text>
+                <Text style={styles.serviceSubtitle} numberOfLines={2}>
+                  {card.subtitle}
                 </Text>
-              </CardWrapper>
-            );
-          })}
-        </Layout>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Why book with us */}
+        <View style={styles.trustCard}>
+          <Text style={styles.trustTitle}>Why book with us</Text>
+
+          <View style={styles.trustRow}>
+            <Ionicons name="shield-checkmark" size={20} color="#16A34A" style={styles.trustIcon} />
+            <Text style={styles.trustText}>Background-checked & insured movers</Text>
+          </View>
+
+          <View style={styles.trustRow}>
+            <Ionicons name="pricetag" size={20} color="#2563EB" style={styles.trustIcon} />
+            <Text style={styles.trustText}>Compare multiple quotes with no obligation</Text>
+          </View>
+
+          <View style={styles.trustRow}>
+            <Ionicons name="chatbubbles" size={20} color="#7C3AED" style={styles.trustIcon} />
+            <Text style={styles.trustText}>Direct in-app messaging with your crew</Text>
+          </View>
+        </View>
       </ScrollView>
-    </Container>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F9FAFB',
+  },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingVertical: spacing.lg,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 32,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  subtitle: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginTop: 4,
+    marginBottom: 20,
+  },
+  activeQuoteCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#EFF6FF',
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    marginBottom: 20,
+  },
+  activeQuoteTextColumn: {
+    flex: 1,
+    marginRight: 12,
+  },
+  activeQuoteTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1E3A8A',
+  },
+  activeQuoteSubtitle: {
+    fontSize: 13,
+    color: '#2563EB',
+    marginTop: 2,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 10,
+  },
+  serviceList: {
+    gap: 12,
+    marginBottom: 20,
   },
   serviceCard: {
-    padding: spacing.lg,
-    borderRadius: 12,
-    borderWidth: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
-  serviceIcon: {
-    fontSize: 48,
-    marginBottom: spacing.sm,
+  iconBadge: {
+    width: 50,
+    height: 50,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
   },
-  serviceIconVector: {
-    marginBottom: spacing.sm,
+  serviceTextColumn: {
+    flex: 1,
+    marginRight: 8,
   },
   serviceTitle: {
+    fontSize: 15,
     fontWeight: '600',
-    fontSize: 18,
+    color: '#111827',
   },
-  serviceDescription: {
-    textAlign: 'center',
-    opacity: 0.7,
+  serviceSubtitle: {
+    fontSize: 13,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  trustCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  trustTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  trustRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  trustIcon: {
+    marginRight: 10,
+  },
+  trustText: {
+    fontSize: 13,
+    color: '#374151',
+    flex: 1,
   },
 });
