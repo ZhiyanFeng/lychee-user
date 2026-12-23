@@ -2,14 +2,8 @@ import React, { createContext, useContext, useEffect, useState, ReactNode } from
 import {
   getCurrentUser,
   fetchUserAttributes,
-  signIn as amplifySignIn,
-  signUp as amplifySignUp,
-  confirmSignUp as amplifyConfirmSignUp,
-  autoSignIn,
   signInWithRedirect,
   signOut as amplifySignOut,
-  resetPassword as amplifyResetPassword,
-  confirmResetPassword as amplifyConfirmResetPassword,
 } from 'aws-amplify/auth';
 import { Hub } from 'aws-amplify/utils';
 import '../config/amplify';
@@ -31,13 +25,8 @@ export interface AppUser {
 interface AuthContextType {
   user: AppUser | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<{ nextStep: string }>;
-  confirmSignUp: (email: string, confirmationCode: string) => Promise<{ nextStep: string }>;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
-  resetPassword: (email: string) => Promise<void>;
-  confirmResetPassword: (email: string, confirmationCode: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -98,44 +87,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return unsubscribe;
   }, []);
 
-  const signIn = async (email: string, password: string) => {
-    try {
-      await amplifySignIn({ username: email, password });
-      setUser(await loadCurrentUser());
-    } catch (error: any) {
-      throw new Error(error.message || 'Failed to sign in');
-    }
-  };
-
-  const signUp = async (email: string, password: string) => {
-    try {
-      const { nextStep } = await amplifySignUp({
-        username: email,
-        password,
-        options: { userAttributes: { email }, autoSignIn: true },
-      });
-      return { nextStep: nextStep.signUpStep };
-    } catch (error: any) {
-      throw new Error(error.message || 'Failed to create account');
-    }
-  };
-
-  const confirmSignUp = async (email: string, confirmationCode: string) => {
-    try {
-      const { nextStep } = await amplifyConfirmSignUp({ username: email, confirmationCode });
-      if (nextStep.signUpStep === 'COMPLETE_AUTO_SIGN_IN') {
-        // Completes the `autoSignIn: true` flow requested in `signUp` above,
-        // so confirming the emailed code signs the user straight in rather
-        // than bouncing them back to the login screen.
-        await autoSignIn();
-        setUser(await loadCurrentUser());
-      }
-      return { nextStep: nextStep.signUpStep };
-    } catch (error: any) {
-      throw new Error(error.message || 'Failed to confirm account');
-    }
-  };
-
   const signInWithGoogle = async () => {
     try {
       // Opens the Cognito Hosted UI for Google via a federated OAuth
@@ -176,32 +127,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  const resetPassword = async (email: string) => {
-    try {
-      await amplifyResetPassword({ username: email });
-    } catch (error: any) {
-      throw new Error(error.message || 'Failed to send password reset email');
-    }
-  };
-
-  const confirmResetPassword = async (email: string, confirmationCode: string, newPassword: string) => {
-    try {
-      await amplifyConfirmResetPassword({ username: email, confirmationCode, newPassword });
-    } catch (error: any) {
-      throw new Error(error.message || 'Failed to reset password');
-    }
-  };
-
   const value: AuthContextType = {
     user,
     loading,
-    signIn,
-    signUp,
-    confirmSignUp,
     signInWithGoogle,
     signOut,
-    resetPassword,
-    confirmResetPassword,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

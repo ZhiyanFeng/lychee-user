@@ -26,7 +26,12 @@ const SERVICE_ICONS: Record<string, string> = {
   PICKUP_DROPOFF: '🚗',
   COMMERCIAL_MOVING: '🏢',
   STORAGE_SOLUTIONS: '📥',
+  ASSEMBLY_DISASSEMBLY: 'hammer-wrench', // rendered via MaterialCommunityIcons
 };
+
+// Codes whose `SERVICE_ICONS` value is a MaterialCommunityIcons glyph name
+// rather than an emoji, so `renderIcon` knows which renderer to use.
+const VECTOR_ICON_CODES = new Set(['dump-truck', 'hammer-wrench']);
 
 // Services that kick off a step-by-step moving-request wizard when tapped.
 const SERVICE_ROUTES: Record<string, string> = {
@@ -131,10 +136,10 @@ export default function ExploreScreen() {
 
   const renderIcon = (code: string) => {
     const icon = SERVICE_ICONS[code];
-    if (icon === 'dump-truck') {
+    if (icon && VECTOR_ICON_CODES.has(icon)) {
       return (
         <MaterialCommunityIcons
-          name="dump-truck"
+          name={icon as any}
           size={48}
           color={colors.primary}
           style={styles.serviceIconVector}

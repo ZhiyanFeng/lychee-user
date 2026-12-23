@@ -373,16 +373,17 @@ export function BookingFlow() {
     } as any);
   };
 
-  // Navigates to Sign Up for a guest (no Cognito account at all) who tries
+  // Navigates to Sign In for a guest (no Cognito account at all) who tries
   // to submit — checked ahead of `handleCreateProfile`'s profile-completion
   // gate, since there's no backend `users` row to even check without a
   // signed-in Cognito user. Same draft-snapshot + `returnTo` mechanism as
-  // `SmallMovingWizardScreen.handleRegister`: after registering,
-  // `register.tsx` sends them straight back to Step 3 (Review & Submit).
+  // `SmallMovingWizardScreen.handleRegister`: sign-in/sign-up are both the
+  // same Google Hosted UI flow now, so `login.tsx` sends them straight
+  // back to Step 3 (Review & Submit).
   const handleRegister = () => {
     persistDraftToStore(3);
     router.push({
-      pathname: '/(auth)/register',
+      pathname: '/(auth)/login',
       params: { returnTo: '/moving-request' },
     } as any);
   };

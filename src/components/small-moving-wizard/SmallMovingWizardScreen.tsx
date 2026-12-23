@@ -113,7 +113,7 @@ function animateNextLayout() {
  *
  * `persistDraftToStore` snapshots the whole draft (addresses, schedule,
  * uploaded photos) into `movingRequestSlice` right before navigating to
- * `/profile/edit` or `/(auth)/register`, and local state is re-seeded from
+ * `/profile/edit` or `/(auth)/login`, and local state is re-seeded from
  * it on mount — otherwise expo-router's `<Slot />` root layout would
  * unmount this screen on that navigation and silently wipe everything the
  * user had entered. See `handleCreateProfile`/`handleRegister` below.
@@ -396,7 +396,7 @@ export function SmallMovingWizardScreen() {
 
   // Snapshots every field this wizard currently holds in local state into
   // `movingRequestSlice` — called right before navigating away to
-  // `/profile/edit` or `/(auth)/register`, since expo-router's `<Slot />`
+  // `/profile/edit` or `/(auth)/login`, since expo-router's `<Slot />`
   // root layout unmounts this screen on that navigation (see the component
   // doc comment above). `isFlexibleDate`/`additionalServices` don't need
   // snapshotting since they're already read/written straight from Redux.
@@ -463,17 +463,18 @@ export function SmallMovingWizardScreen() {
     } as any);
   };
 
-  // Navigates to Sign Up for a guest (no Cognito account at all) who tries
+  // Navigates to Sign In for a guest (no Cognito account at all) who tries
   // to submit — this is a step *before* `handleCreateProfile` above, since
   // there's no backend `users` row to even check without a signed-in
-  // Cognito user. Same draft-snapshot + `returnTo` mechanism: after
-  // registering, `register.tsx` sends them straight back here (Step 5),
-  // where tapping "Submit RFQ" again naturally falls through to the
-  // profile-completion gate if they still don't have a `users` row.
+  // Cognito user. Same draft-snapshot + `returnTo` mechanism: sign-in and
+  // sign-up are both the same Google Hosted UI flow now, so `login.tsx`
+  // sends them straight back here (Step 5), where tapping "Submit RFQ"
+  // again naturally falls through to the profile-completion gate if they
+  // still don't have a `users` row.
   const handleRegister = () => {
     persistDraftToStore(5);
     router.push({
-      pathname: '/(auth)/register',
+      pathname: '/(auth)/login',
       params: { returnTo: returnToWizardPath },
     } as any);
   };
