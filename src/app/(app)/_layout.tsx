@@ -184,7 +184,14 @@ export default function AppLayout() {
         name="bid-detail"
         options={({ route }) => ({
           title: 'Bid Details',
-          href: null,
+          // `href: null`'s hide-this-tab shortcut is only applied by
+          // expo-router when `options` is a plain object (see
+          // node_modules/expo-router/build/layouts/TabsClient.js) — it's
+          // silently skipped for the function form `options` used here (we
+          // need the function form to read `route.params` for the back
+          // button below), so it must be done manually instead.
+          tabBarItemStyle: { display: 'none' },
+          tabBarButton: () => null,
           // The new sticky Accept/Decline bar needs to sit flush at the
           // bottom of the screen — `display: 'none'` here hides the tab
           // bar only while Bid Detail is the focused screen, restoring to
@@ -208,7 +215,10 @@ export default function AppLayout() {
           const params = route.params as { returnTo?: string; returnParams?: string } | undefined;
           return {
             title: 'Mover Reviews',
-            href: null,
+            // Same `href: null` function-form limitation as bid-detail
+            // above — hidden manually instead.
+            tabBarItemStyle: { display: 'none' },
+            tabBarButton: () => null,
             headerLeft: () => (
               <MoverReviewsBackButton returnTo={params?.returnTo} returnParams={params?.returnParams} />
             ),
