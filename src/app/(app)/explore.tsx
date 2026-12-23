@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -193,13 +193,20 @@ export default function ExploreScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <View style={styles.screen}>
+      <SafeAreaView style={styles.brandSafeArea} edges={['top']}>
+        <View style={styles.brandBar}>
+          <Image source={require('../../assets/icon.png')} style={styles.brandLogo} />
+          <Text style={styles.brandWordmark}>Lychee Move</Text>
+        </View>
+      </SafeAreaView>
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
+        {/* Page title */}
         <Text style={styles.title}>Explore Services</Text>
         <Text style={styles.subtitle}>Compare upfront quotes from verified local movers</Text>
 
@@ -267,14 +274,37 @@ export default function ExploreScreen() {
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  screen: {
     flex: 1,
     backgroundColor: '#F9FAFB',
+  },
+  brandSafeArea: {
+    backgroundColor: '#FFFFFF',
+  },
+  brandBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+  },
+  brandLogo: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    marginRight: 10,
+  },
+  brandWordmark: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#111827',
   },
   scroll: {
     flex: 1,
