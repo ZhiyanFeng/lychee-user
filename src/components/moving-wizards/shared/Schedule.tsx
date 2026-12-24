@@ -18,7 +18,7 @@ const TIME_WINDOW_OPTIONS: { label: string; hours: string; value: string }[] = [
 // so other screens (e.g. `ReviewSubmit`'s summary) can map the stored number
 // back to the same label without duplicating this list.
 export const ROOMS_TO_MOVE_OPTIONS: { label: string; value: number }[] = [
-  { label: 'Studio / Few Items', value: 0 },
+  { label: 'Studio', value: 0 },
   { label: '1 Bed', value: 1 },
   { label: '2 Bed', value: 2 },
   { label: '3 Bed', value: 3 },
@@ -157,10 +157,34 @@ export function Schedule({
     );
   };
 
-  const appendQuickNote = (phrase: string) => {
-    const addition = `+ ${phrase}`;
-    onChangeNotes(notes.trim().length > 0 ? `${notes.trim()}\n${addition}` : addition);
+  const quickNoteLine = (phrase: string) => `+ ${phrase}`;
+
+  const isQuickNoteActive = (phrase: string) =>
+    notes
+      .split('\n')
+      .map((line) => line.trim())
+      .includes(quickNoteLine(phrase));
+
+  // Tapping an inactive chip appends its phrase as a new line; tapping an
+  // already-active chip removes just that line, leaving the rest of the
+  // free-text notes untouched — so chips behave like toggles rather than
+  // one-way inserts.
+  const toggleQuickNote = (phrase: string) => {
+    const line = quickNoteLine(phrase);
+    if (isQuickNoteActive(phrase)) {
+      const remaining = notes
+        .split('\n')
+        .filter((existingLine) => existingLine.trim() !== line)
+        .join('\n')
+        .trim();
+      onChangeNotes(remaining);
+      return;
+    }
+    const trimmed = notes.trim();
+    onChangeNotes(trimmed.length > 0 ? `${trimmed}\n${line}` : line);
   };
+
+  const serviceRows = [ADDITIONAL_SERVICE_OPTIONS.slice(0, 2), ADDITIONAL_SERVICE_OPTIONS.slice(2, 4)];
 
   return (
     <View>
@@ -246,23 +270,27 @@ export function Schedule({
       {/* Card 2: Extra Help & Special Items */}
       <View className="bg-white border border-gray-200 rounded-2xl p-4 mb-4">
         <Text className="text-sm font-semibold text-gray-900 mb-2">Additional Services</Text>
-        <View className="flex-row flex-wrap gap-2 mb-4">
-          {ADDITIONAL_SERVICE_OPTIONS.map((service) => {
-            const selected = selectedServices.includes(service.value);
-            return (
-              <Pressable
-                key={service.value}
-                onPress={() => toggleService(service.value)}
-                className={`rounded-full border px-3 py-2 ${
-                  selected ? 'bg-blue-50 border-blue-600' : 'bg-white border-gray-200'
-                }`}
-              >
-                <Text className={`text-sm font-medium ${selected ? 'text-blue-700' : 'text-gray-900'}`}>
-                  {service.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+        <View className="gap-2.5 mb-4">
+          {serviceRows.map((row, rowIndex) => (
+            <View key={rowIndex} className="flex-row gap-2.5">
+              {row.map((service) => {
+                const selected = selectedServices.includes(service.value);
+                return (
+                  <Pressable
+                    key={service.value}
+                    onPress={() => toggleService(service.value)}
+                    className={`flex-1 items-center rounded-full border px-3 py-2 ${
+                      selected ? 'bg-blue-50 border-blue-600' : 'bg-white border-gray-200'
+                    }`}
+                  >
+                    <Text className={`text-sm font-medium ${selected ? 'text-blue-700' : 'text-gray-900'}`}>
+                      {service.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
         </View>
 
         {showSpecialtyItems && (
@@ -292,15 +320,22 @@ export function Schedule({
           style={{ textAlignVertical: 'top' }}
         />
         <View className="flex-row flex-wrap gap-2">
-          {QUICK_NOTE_PHRASES.map((phrase) => (
-            <Pressable
-              key={phrase}
-              onPress={() => appendQuickNote(phrase)}
-              className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5"
-            >
-              <Text className="text-xs font-medium text-gray-700">+ {phrase}</Text>
-            </Pressable>
-          ))}
+          {QUICK_NOTE_PHRASES.map((phrase) => {
+            const active = isQuickNoteActive(phrase);
+            return (
+              <Pressable
+                key={phrase}
+                onPress={() => toggleQuickNote(phrase)}
+                className={`rounded-full border px-3 py-1.5 ${
+                  active ? 'bg-blue-50 border-blue-600' : 'bg-gray-50 border-gray-200'
+                }`}
+              >
+                <Text className={`text-xs font-medium ${active ? 'text-blue-700' : 'text-gray-700'}`}>
+                  + {phrase}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
     </View>
