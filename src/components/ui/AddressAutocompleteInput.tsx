@@ -145,6 +145,11 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
   const resolvedBorderColor = borderColor ?? colors.border;
   const resolvedBackgroundColor = backgroundColor ?? colors.background;
   const [text, setText] = React.useState(value ?? '');
+  // Tracks focus so the resolved address's TextInput can be nudged back to
+  // showing its start (street number/name) rather than wherever the OS
+  // last scrolled the cursor to (typically the end, e.g. ", Canada") once
+  // the field isn't being actively edited.
+  const [isFocused, setIsFocused] = React.useState(false);
   const [predictions, setPredictions] = React.useState<PlaceAutocompletePrediction[]>([]);
   const [showDropdown, setShowDropdown] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
@@ -231,7 +236,7 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
 
   return (
     <View style={[styles.container, { zIndex }]}>
-      <RNText style={[styles.label, { color: colors.text }]}>{label}</RNText>
+      {label ? <RNText style={[styles.label, { color: colors.text }]}>{label}</RNText> : null}
       <View
         style={[
           styles.inputRow,
@@ -246,11 +251,16 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
           placeholder={placeholder}
           placeholderTextColor={colors.border}
           value={text}
+          // Only forced to the start while blurred — leaving it undefined
+          // while focused lets the user type/edit/move the cursor normally.
+          selection={isFocused ? undefined : { start: 0, end: 0 }}
           onChangeText={handleChangeText}
           onFocus={() => {
+            setIsFocused(true);
             setShowDropdown(predictions.length > 0);
             onFocus?.();
           }}
+          onBlur={() => setIsFocused(false)}
         />
         {loading && <ActivityIndicator size="small" color={colors.primary} />}
         {!loading && onClear && text.length > 0 && (

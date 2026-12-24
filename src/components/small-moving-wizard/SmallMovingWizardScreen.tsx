@@ -589,7 +589,7 @@ export function SmallMovingWizardScreen() {
       >
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, step === 2 && styles.scrollContentFill]}
           keyboardShouldPersistTaps="handled"
         >
           <BookingHeader
@@ -599,7 +599,7 @@ export function SmallMovingWizardScreen() {
             onBack={handleBack}
             onClose={handleClose}
           />
-          <Layout spacing={spacing.lg}>
+          <Layout spacing={spacing.lg} style={step === 2 && styles.layoutFill}>
             {formError ? (
               <Text variant="caption" style={{ color: '#FF3B30' }}>
                 {formError}
@@ -701,8 +701,9 @@ export function SmallMovingWizardScreen() {
           style={[
             styles.footer,
             {
-              borderTopColor: colors.border,
-              backgroundColor: colors.background,
+              borderTopWidth: step === 2 ? 1 : StyleSheet.hairlineWidth,
+              borderTopColor: step === 2 ? '#E2E8F0' : colors.border,
+              backgroundColor: step === 2 ? '#FFFFFF' : colors.background,
               paddingBottom: Math.max(insets.bottom, spacing.md),
             },
           ]}
@@ -748,6 +749,15 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingVertical: spacing.lg,
+  },
+  // Only applied on step 2 (`Locations`) — lets its map-preview card grow
+  // to fill any leftover vertical space instead of leaving a dead gray
+  // gap above the footer. Other steps keep their natural scroll height.
+  scrollContentFill: {
+    flexGrow: 1,
+  },
+  layoutFill: {
+    flex: 1,
   },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,

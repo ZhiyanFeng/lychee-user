@@ -554,7 +554,7 @@ export function BookingFlow() {
       >
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, step === 1 && styles.scrollContentFill]}
           keyboardShouldPersistTaps="handled"
         >
           <BookingHeader
@@ -564,7 +564,7 @@ export function BookingFlow() {
             onBack={handleBack}
             onClose={handleClose}
           />
-          <Layout spacing={spacing.lg}>
+          <Layout spacing={spacing.lg} style={step === 1 && styles.layoutFill}>
             {formError ? (
               <Text variant="caption" style={{ color: '#FF3B30' }}>
                 {formError}
@@ -653,8 +653,9 @@ export function BookingFlow() {
           style={[
             styles.footer,
             {
-              borderTopColor: colors.border,
-              backgroundColor: colors.background,
+              borderTopWidth: step === 1 ? 1 : StyleSheet.hairlineWidth,
+              borderTopColor: step === 1 ? '#E2E8F0' : colors.border,
+              backgroundColor: step === 1 ? '#FFFFFF' : colors.background,
               paddingBottom: Math.max(insets.bottom, spacing.md),
             },
           ]}
@@ -692,6 +693,16 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingVertical: spacing.lg,
+  },
+  // Only applied on step 1 (`Locations`) — lets its map-preview card grow
+  // to fill any leftover vertical space instead of leaving a dead gray
+  // gap above the footer (see `Locations`'s `root`/`mapPreviewCard`
+  // styles). Other steps keep their natural (non-stretched) scroll height.
+  scrollContentFill: {
+    flexGrow: 1,
+  },
+  layoutFill: {
+    flex: 1,
   },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
