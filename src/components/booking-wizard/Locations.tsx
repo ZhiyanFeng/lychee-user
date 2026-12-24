@@ -7,6 +7,7 @@ import {
   LayoutAnimation,
   Platform,
   UIManager,
+  Keyboard,
 } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Feather } from '@expo/vector-icons';
@@ -189,6 +190,18 @@ export function Locations({
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setActiveStopRaw(stop);
   };
+
+  // Tapping the map preview or any empty background area (outside the
+  // stops card's own interactive elements — inputs, clear buttons, pill
+  // buttons, summary chips, autocomplete dropdown rows all handle/consume
+  // their own taps via the responder system, so this never fires for
+  // those) dismisses the keyboard and collapses whichever stop is
+  // expanded, giving a clean overview before tapping the CTA.
+  const handleDismissOutside = () => {
+    Keyboard.dismiss();
+    setActiveStop(null);
+  };
+
   const mapRef = useRef<MapView>(null);
 
   // Straight-line (haversine) estimate — shown immediately as a fallback
@@ -337,7 +350,7 @@ export function Locations({
   };
 
   return (
-    <View style={styles.root}>
+    <Pressable style={styles.root} onPress={handleDismissOutside} accessible={false}>
       <View style={styles.stopsCard}>
         {/* Pickup row */}
         <View style={styles.stopRow}>
@@ -424,6 +437,7 @@ export function Locations({
               longitudeDelta: Math.abs(fromAddress.longitude - toAddress.longitude) * 1.8 + 0.02,
             }}
             onMapReady={fitMapToRoute}
+            onPress={handleDismissOutside}
             scrollEnabled={false}
             zoomEnabled={false}
             pitchEnabled={false}
@@ -460,7 +474,7 @@ export function Locations({
           </View>
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 
