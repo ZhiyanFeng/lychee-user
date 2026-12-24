@@ -182,6 +182,15 @@ export function BookingFlow() {
     setter((prev) => (prev ? { ...prev, ...changes } : prev));
   };
 
+  // Tapping an address field's clear (✕) button — nulls out the resolved
+  // address (and whatever property type/access details had been chosen for
+  // it) so the field goes back to its empty, unselected state.
+  const handleClearPlace = (slot: Slot) => {
+    const setter = slot === 'from' ? setFromAddress : setToAddress;
+    setter(null);
+    setSelectedPropertyTypeBySlot((prev) => ({ ...prev, [slot]: null }));
+  };
+
   // Shared by both slots: the same Smart Defaults apply whether it's the
   // pickup or destination property type being chosen.
   const buildAutoDefaultChanges = (option: PropertyTypeOption): Partial<AddressDetails> => {
@@ -570,6 +579,7 @@ export function BookingFlow() {
                 destinationPropertyType={selectedPropertyTypeBySlot.to}
                 propertyTypes={propertyTypes}
                 onSelectPlace={handleSelectPlace}
+                onClearPlace={handleClearPlace}
                 onSelectPickupPropertyType={handleSelectPickupPropertyType}
                 onChangePickupElevator={(hasElevator) => handleChangeElevator('from', hasElevator)}
                 onChangePickupStairs={(count) => handleLogisticsChange('from', { stairsFlights: count })}

@@ -34,6 +34,15 @@ interface AccessDetailsFieldsProps {
   onChangeElevator: (hasElevator: boolean) => void;
   onChangeStairs: (count: number) => void;
   onChangeParking: (parkingType: ParkingType) => void;
+  /**
+   * Color overrides forwarded straight to every `<PillGroup />` below, for
+   * callers that need to match a specific screen's pixel-mandated palette
+   * (e.g. `<Locations />`'s `#0066FF` accent) rather than the app theme's
+   * default colors. Omit to keep the theme-driven defaults.
+   */
+  activeColor?: string;
+  trackBorderColor?: string;
+  trackBackgroundColor?: string;
 }
 
 /**
@@ -64,7 +73,11 @@ export function AccessDetailsFields({
   onChangeElevator,
   onChangeStairs,
   onChangeParking,
+  activeColor,
+  trackBorderColor,
+  trackBackgroundColor,
 }: AccessDetailsFieldsProps) {
+  const colorProps = { activeColor, trackBorderColor, trackBackgroundColor };
   const renderFields = () => {
     if (propertyType.askElevator) {
       const elevatorValue =
@@ -78,6 +91,7 @@ export function AccessDetailsFields({
             onChange={(value) => onChangeElevator(value === 'yes')}
             layout="inline"
             variant="segmented"
+            {...colorProps}
           />
           {/* Stairs only matters once we know there's no elevator — hidden
               completely (rather than just disabled) when there is one. */}
@@ -89,6 +103,7 @@ export function AccessDetailsFields({
               onChange={onChangeStairs}
               layout="inline"
               variant="segmented"
+              {...colorProps}
             />
           )}
           <PillGroup
@@ -98,6 +113,7 @@ export function AccessDetailsFields({
             onChange={onChangeParking}
             layout="inline"
             variant="segmented"
+            {...colorProps}
           />
         </>
       );
@@ -114,6 +130,7 @@ export function AccessDetailsFields({
           onChange={onChangeStairs}
           layout="inline"
           variant="segmented"
+          {...colorProps}
         />
         <PillGroup
           label="Parking"
@@ -122,6 +139,7 @@ export function AccessDetailsFields({
           onChange={onChangeParking}
           layout="inline"
           variant="segmented"
+          {...colorProps}
         />
       </>
     );

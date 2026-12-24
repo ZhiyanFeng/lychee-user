@@ -45,6 +45,20 @@ interface PropertyTypeSelectorProps {
    * needs to lock the property type in as read-only.
    */
   readOnly?: boolean;
+  /**
+   * Renders the trigger as a small inline chip ("Townhouse ▾") suitable
+   * for sitting to the right of a row label, instead of the default
+   * full-width dropdown-style trigger with its own label row above —
+   * used by `<Locations />`'s "Pickup/Drop-off Property Type" row.
+   */
+  compact?: boolean;
+  /**
+   * Color overrides for callers that need to match a specific screen's
+   * pixel-mandated palette rather than the app theme's default colors.
+   * Omit to keep the theme-driven defaults.
+   */
+  borderColor?: string;
+  backgroundColor?: string;
 }
 
 /**
@@ -80,8 +94,13 @@ export const PropertyTypeSelector: React.FC<PropertyTypeSelectorProps> = ({
   onSelectPropertyType,
   placeholder = 'Select a property type',
   readOnly = false,
+  compact = false,
+  borderColor,
+  backgroundColor,
 }) => {
   const { colors } = useTheme();
+  const resolvedBorderColor = borderColor ?? colors.border;
+  const resolvedBackgroundColor = backgroundColor ?? colors.background;
   const [visible, setVisible] = useState(false);
 
   const summaryText = value ? formatPropertyTypeLabel(value) : placeholder;
@@ -94,19 +113,20 @@ export const PropertyTypeSelector: React.FC<PropertyTypeSelectorProps> = ({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, compact && styles.compactContainer]}>
       {label && <Text style={[styles.label, { color: colors.text }]}>{label}</Text>}
       <Pressable
         onPress={readOnly ? undefined : handleOpen}
         disabled={readOnly}
         style={[
           styles.trigger,
-          { borderColor: colors.border, backgroundColor: colors.background },
+          { borderColor: resolvedBorderColor, backgroundColor: resolvedBackgroundColor },
+          compact && styles.compactTrigger,
           readOnly && { backgroundColor: colors.border + '26' },
         ]}
       >
         <Text
-          style={[styles.triggerText, { color: value ? colors.text : colors.border }]}
+          style={[styles.triggerText, compact && styles.compactTriggerText, { color: value ? colors.text : colors.border }]}
           numberOfLines={1}
         >
           {summaryText}
@@ -163,6 +183,9 @@ const styles = StyleSheet.create({
   container: {
     marginBottom: SPACING.md,
   },
+  compactContainer: {
+    marginBottom: 0,
+  },
   label: {
     fontSize: FONT_SIZES.sm,
     fontWeight: '600',
@@ -177,9 +200,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     height: 44,
   },
+  compactTrigger: {
+    borderRadius: 10,
+    paddingHorizontal: SPACING.sm,
+    height: 36,
+    minWidth: 120,
+  },
   triggerText: {
     fontSize: FONT_SIZES.md,
     flexShrink: 1,
+  },
+  compactTriggerText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '600',
+    marginRight: SPACING.xs,
   },
   modalContainer: {
     flex: 1,

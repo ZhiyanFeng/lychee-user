@@ -37,6 +37,16 @@ interface PillGroupProps<T extends string | number = string> {
    * "What are you moving?" step).
    */
   optionsDirection?: 'row' | 'column';
+  /**
+   * Color overrides for callers that need to match a specific screen's
+   * pixel-mandated palette (e.g. the "Pickup & Route" step's `#0066FF`
+   * accent) rather than the app's theme-driven default colors. All
+   * default to the current theme's `colors.primary`/`colors.border` when
+   * omitted, so every existing caller is unaffected.
+   */
+  activeColor?: string;
+  trackBorderColor?: string;
+  trackBackgroundColor?: string;
 }
 
 /**
@@ -54,14 +64,20 @@ export function PillGroup<T extends string | number = string>({
   layout = 'stacked',
   variant = 'pills',
   optionsDirection = 'row',
+  activeColor,
+  trackBorderColor,
+  trackBackgroundColor,
 }: PillGroupProps<T>) {
   const { colors } = useTheme();
   const isInline = layout === 'inline';
   const isSegmented = variant === 'segmented';
   const isColumn = optionsDirection === 'column';
+  const resolvedActiveColor = activeColor ?? colors.primary;
+  const resolvedBorderColor = trackBorderColor ?? colors.border;
+  const resolvedTrackBackground = trackBackgroundColor ?? colors.border + '26';
 
   const optionsNode = isSegmented ? (
-    <View style={[styles.segmented, { borderColor: colors.border, backgroundColor: colors.border + '26' }]}>
+    <View style={[styles.segmented, { borderColor: resolvedBorderColor, backgroundColor: resolvedTrackBackground }]}>
       {options.map((option, index) => {
         const selected = option.value === value;
         return (
@@ -71,8 +87,8 @@ export function PillGroup<T extends string | number = string>({
             hitSlop={4}
             style={[
               styles.segment,
-              index > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
-              selected && { backgroundColor: colors.primary },
+              index > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: resolvedBorderColor },
+              selected && { backgroundColor: resolvedActiveColor },
             ]}
           >
             <Text style={[styles.segmentText, { color: selected ? '#FFFFFF' : colors.text }]}>
@@ -93,9 +109,9 @@ export function PillGroup<T extends string | number = string>({
             hitSlop={4}
             style={[
               styles.pill,
-              { borderColor: colors.border },
+              { borderColor: resolvedBorderColor },
               isColumn && styles.pillFullWidth,
-              selected && { backgroundColor: colors.primary, borderColor: colors.primary },
+              selected && { backgroundColor: resolvedActiveColor, borderColor: resolvedActiveColor },
             ]}
           >
             <Text style={[styles.pillText, { color: selected ? '#FFFFFF' : colors.text }]}>

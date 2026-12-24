@@ -91,12 +91,27 @@ interface AddressAutocompleteInputProps {
    */
   onFocus?: () => void;
   /**
+   * Fired when the user taps the clear (✕) button that appears once the
+   * field has text — resets this field's own local text and notifies the
+   * parent so it can null out the resolved address too. Omit to hide the
+   * clear button entirely (e.g. for fields that don't need it).
+   */
+  onClear?: () => void;
+  /**
    * Stacking order for the suggestion dropdown. When rendering multiple
    * autocomplete fields stacked vertically (e.g. pickup above destination),
    * give the upper field a higher zIndex so its dropdown isn't clipped by
    * the field(s) below it.
    */
   zIndex?: number;
+  /**
+   * Color overrides for callers that need to match a specific screen's
+   * pixel-mandated palette (e.g. `<Locations />`'s `#CBD5E1` input border)
+   * rather than the app theme's default colors. Omit to keep the
+   * theme-driven defaults.
+   */
+  borderColor?: string;
+  backgroundColor?: string;
 }
 
 /**
@@ -113,9 +128,14 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
   value,
   onSelectPlace,
   onFocus,
+  onClear,
   zIndex = 1,
+  borderColor,
+  backgroundColor,
 }) => {
   const { colors } = useTheme();
+  const resolvedBorderColor = borderColor ?? colors.border;
+  const resolvedBackgroundColor = backgroundColor ?? colors.background;
   const [text, setText] = React.useState(value ?? '');
   const [predictions, setPredictions] = React.useState<PlaceAutocompletePrediction[]>([]);
   const [showDropdown, setShowDropdown] = React.useState(false);
@@ -191,30 +211,44 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
     }
   };
 
+  const handleClear = () => {
+    setText('');
+    setPredictions([]);
+    setShowDropdown(false);
+    setApiError(null);
+    onClear?.();
+  };
+
   return (
     <View style={[styles.container, { zIndex }]}>
       <RNText style={[styles.label, { color: colors.text }]}>{label}</RNText>
-      <TextInput
+      <View
         style={[
-          styles.textInput,
+          styles.inputRow,
           {
-            backgroundColor: colors.background,
-            borderColor: colors.border,
-            color: colors.text,
+            backgroundColor: resolvedBackgroundColor,
+            borderColor: resolvedBorderColor,
           },
         ]}
-        placeholder={placeholder}
-        placeholderTextColor={colors.border}
-        value={text}
-        onChangeText={handleChangeText}
-        onFocus={() => {
-          setShowDropdown(predictions.length > 0);
-          onFocus?.();
-        }}
-      />
-      {loading && (
-        <ActivityIndicator size="small" color={colors.primary} style={styles.loader} />
-      )}
+      >
+        <TextInput
+          style={[styles.textInput, { color: colors.text }]}
+          placeholder={placeholder}
+          placeholderTextColor={colors.border}
+          value={text}
+          onChangeText={handleChangeText}
+          onFocus={() => {
+            setShowDropdown(predictions.length > 0);
+            onFocus?.();
+          }}
+        />
+        {loading && <ActivityIndicator size="small" color={colors.primary} />}
+        {!loading && onClear && text.length > 0 && (
+          <Pressable onPress={handleClear} hitSlop={8} style={styles.clearButton}>
+            <RNText style={{ color: colors.text, opacity: 0.6, fontSize: FONT_SIZES.md }}>✕</RNText>
+          </Pressable>
+        )}
+      </View>
       {showDropdown && predictions.length > 0 && (
         <View
           style={[
@@ -270,16 +304,19 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xs,
   },
   textInput: {
-    borderWidth: 1,
-    borderRadius: 8,
+    flex: 1,
     paddingHorizontal: SPACING.md,
     fontSize: FONT_SIZES.md,
     height: 44,
   },
-  loader: {
-    position: 'absolute',
-    right: SPACING.md,
-    top: 34,
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 8,
+  },
+  clearButton: {
+    paddingHorizontal: SPACING.sm,
   },
   listView: {
     borderWidth: 1,
