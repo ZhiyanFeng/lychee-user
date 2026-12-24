@@ -262,7 +262,11 @@ export function BookingFlow() {
       // never prompts) — unlike the ✕ close button, this is a "save and
       // exit", not a "discard", so the draft stays resumable.
       persistDraftToStore(1);
-      router.replace('/(app)');
+      // Lands back on Explore specifically (not just `/(app)`'s default
+      // Home tab) — this wizard is only ever entered from Explore's
+      // "Residential Moving" card, so that's where the back arrow should
+      // return the user to, not wherever the Home tab happens to be.
+      router.replace('/(app)/explore');
     }
   };
 
