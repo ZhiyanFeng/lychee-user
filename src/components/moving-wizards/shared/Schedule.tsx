@@ -15,7 +15,7 @@ const TIME_WINDOW_OPTIONS: { label: string; hours: string; value: string }[] = [
 
 // RFQ-level "How much are you moving?" choice (the backend's `roomsToMove`
 // field) — a single value for the whole request, not per-address. Exported
-// so other screens (e.g. `Step3Review`'s summary) can map the stored number
+// so other screens (e.g. `ReviewSubmit`'s summary) can map the stored number
 // back to the same label without duplicating this list.
 export const ROOMS_TO_MOVE_OPTIONS: { label: string; value: number }[] = [
   { label: 'Studio / Few Items', value: 0 },

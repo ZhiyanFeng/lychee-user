@@ -8,10 +8,10 @@ import { useTheme } from '../../../hooks';
 import { formatDisplayDate } from '../../../utils/date';
 import { SPACING, FONT_SIZES } from '../../../constants';
 
-interface Step4ReviewSubmitProps {
+interface ReviewSubmitProps {
   /** Precomputed display label for the RFQ-level `roomsToMove` choice
    *  (e.g. "Single Room / Dorm") — see `SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS`
-   *  in `Step1MoveType`. */
+   *  in `MoveSize`. */
   roomsToMoveLabel: string | null;
   fromAddress: AddressDetails | null;
   toAddress: AddressDetails | null;
@@ -22,7 +22,7 @@ interface Step4ReviewSubmitProps {
   notes: string;
   photos: RfqPhotoItem[];
   submitError: string | null;
-  /** Mirrors `Step3Review`'s `needsProfile` — true when the signed-in user
+  /** Mirrors residential wizard's `ReviewSubmit`'s `needsProfile` — true when the signed-in user
    * has no backend `users` row yet, so Submit is replaced by "Create
    * Profile" in the wizard's sticky bottom footer (see
    * `SmallMovingWizardScreen`). */
@@ -41,13 +41,13 @@ interface Step4ReviewSubmitProps {
  * Step 5 of `SmallMovingWizardScreen`: a read-only summary of everything
  * captured in Steps 1-4 (the `roomsToMove` choice, plus the same
  * address/property-type/access details/schedule fields as the Residential
- * wizard's `Step3Review`) plus the uploaded photo thumbnails, with "Edit"
+ * wizard's `ReviewSubmit`) plus the uploaded photo thumbnails, with "Edit"
  * shortcuts jumping back to any earlier step. The final Submit RFQ action
  * is rendered by the parent's sticky bottom footer (see
  * `SmallMovingWizardScreen`), not here, so it stays visible at the bottom
  * of the screen while this summary scrolls.
  */
-export function Step4ReviewSubmit({
+export function ReviewSubmit({
   roomsToMoveLabel,
   fromAddress,
   toAddress,
@@ -64,7 +64,7 @@ export function Step4ReviewSubmit({
   onEditAddresses,
   onEditSchedule,
   onEditPhotos,
-}: Step4ReviewSubmitProps) {
+}: ReviewSubmitProps) {
   const { colors } = useTheme();
   const uploadedPhotos = photos.filter((p) => p.status === 'uploaded');
   const pickupLabel = pickupPropertyType ? ` (${formatPropertyTypeLabel(pickupPropertyType)})` : '';

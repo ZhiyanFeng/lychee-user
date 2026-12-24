@@ -20,9 +20,9 @@ import {
   useWizardStepExit,
   animateNextLayout,
 } from '../shared';
-import { Step1MoveType, SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS } from './Step1MoveType';
-import { Step3PhotoUpload } from './Step3PhotoUpload';
-import { Step4ReviewSubmit } from './Step4ReviewSubmit';
+import { MoveSize, SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS } from './MoveSize';
+import { PhotoUpload } from './PhotoUpload';
+import { ReviewSubmit } from './ReviewSubmit';
 import { spacing } from '../../../../themes';
 import { isFutureDate } from '../../../utils/date';
 import { useRfqPhotoUpload } from '../../../hooks/useRfqPhotoUpload';
@@ -501,7 +501,7 @@ export function SmallMovingWizardScreen() {
             ) : null}
 
             {step === 1 && (
-              <Step1MoveType
+              <MoveSize
                 value={roomsToMove}
                 onSelectRoomsToMove={handleSelectRoomsToMove}
               />
@@ -550,7 +550,7 @@ export function SmallMovingWizardScreen() {
             )}
 
             {step === 4 && (
-              <Step3PhotoUpload
+              <PhotoUpload
                 photos={photos}
                 onPickFromLibrary={handlePickFromLibrary}
                 onTakePhoto={handleTakePhoto}
@@ -563,7 +563,7 @@ export function SmallMovingWizardScreen() {
             )}
 
             {step === 5 && (
-              <Step4ReviewSubmit
+              <ReviewSubmit
                 roomsToMoveLabel={
                   SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS.find((o) => o.value === roomsToMove)?.label ??
                   null

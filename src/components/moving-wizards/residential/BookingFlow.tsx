@@ -8,7 +8,7 @@ import { useAuth } from '../../../hooks';
 import { BookingHeader } from '../shared/BookingHeader';
 import { Locations } from '../shared/Locations';
 import { Schedule, ROOMS_TO_MOVE_OPTIONS } from '../shared/Schedule';
-import { Step3Review } from './Step3Review';
+import { ReviewSubmit } from './ReviewSubmit';
 import { useAddressPair } from '../shared/useAddressPair';
 import { useWizardStepExit } from '../shared/useWizardStepExit';
 import { animateNextLayout } from '../shared/wizardAnimation';
@@ -497,7 +497,7 @@ export function BookingFlow() {
             )}
 
             {step === 3 && (
-              <Step3Review
+              <ReviewSubmit
                 fromAddress={fromAddress}
                 toAddress={toAddress}
                 pickupPropertyType={selectedPropertyTypeBySlot.from}

@@ -6,14 +6,14 @@ import { SPACING } from '../../../constants';
 
 // Small Moving only ever submits `roomsToMove` as 0 or 1 — any other value
 // is a 400 from the backend for this service. Exported so
-// `Step4ReviewSubmit` can map the stored number back to the same label
+// `ReviewSubmit` can map the stored number back to the same label
 // without duplicating this list.
 export const SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS: { label: string; value: number }[] = [
   { label: 'Few Specific Items', value: 0 },
   { label: 'Single Room / Dorm', value: 1 },
 ];
 
-interface Step1MoveTypeProps {
+interface MoveSizeProps {
   value: number | null;
   onSelectRoomsToMove: (value: number) => void;
 }
@@ -25,7 +25,7 @@ interface Step1MoveTypeProps {
  * accepts for the Small Moving service (0 = few specific items, 1 = single
  * room/dorm), so the UI can't produce an invalid value by construction.
  */
-export function Step1MoveType({ value, onSelectRoomsToMove }: Step1MoveTypeProps) {
+export function MoveSize({ value, onSelectRoomsToMove }: MoveSizeProps) {
   const { colors } = useTheme();
 
   return (

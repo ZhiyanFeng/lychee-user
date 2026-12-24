@@ -6,7 +6,7 @@ import { useTheme } from '../../../hooks';
 import { SPACING, FONT_SIZES } from '../../../constants';
 import type { RfqPhotoItem } from '../../../hooks/useRfqPhotoUpload';
 
-interface Step3PhotoUploadProps {
+interface PhotoUploadProps {
   photos: RfqPhotoItem[];
   onPickFromLibrary: () => void;
   onTakePhoto: () => void;
@@ -38,7 +38,7 @@ const CARD_HEIGHT = 190;
  * controls instead — functionally equivalent for producing the ordered
  * `s3ObjectKeys` array the backend uses for `displayOrder`.
  */
-export function Step3PhotoUpload({
+export function PhotoUpload({
   photos,
   onPickFromLibrary,
   onTakePhoto,
@@ -47,7 +47,7 @@ export function Step3PhotoUpload({
   onMoveUp,
   onMoveDown,
   pickerError,
-}: Step3PhotoUploadProps) {
+}: PhotoUploadProps) {
   const { colors } = useTheme();
 
   const subheaderLabel = MAX_PHOTOS

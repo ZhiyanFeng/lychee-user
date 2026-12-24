@@ -7,7 +7,7 @@ import { useColors } from '../../../hooks/useColors';
 import { formatDisplayDate } from '../../../utils/date';
 import { spacing } from '../../../../themes';
 
-interface Step3ReviewProps {
+interface ReviewSubmitProps {
   fromAddress: AddressDetails | null;
   toAddress: AddressDetails | null;
   pickupPropertyType: PropertyTypeOption | null;
@@ -43,7 +43,7 @@ interface Step3ReviewProps {
  * bottom footer, not here, so it stays visible at the bottom of the screen
  * while this summary scrolls.
  */
-export function Step3Review({
+export function ReviewSubmit({
   fromAddress,
   toAddress,
   pickupPropertyType,
@@ -56,7 +56,7 @@ export function Step3Review({
   submitError,
   needsProfile,
   needsAuth,
-}: Step3ReviewProps) {
+}: ReviewSubmitProps) {
   const colors = useColors();
   const pickupLabel = pickupPropertyType ? ` (${formatPropertyTypeLabel(pickupPropertyType)})` : '';
   const dropoffLabel = destinationPropertyType
