@@ -1,6 +1,6 @@
 export { BookingHeader } from './BookingHeader';
 export { Locations } from './Locations';
-export { Step2Schedule } from './Step2Schedule';
+export { Schedule } from './Schedule';
 export { AccessDetailsFields } from './AccessDetailsFields';
 export { SpecialtyItemsFields } from './SpecialtyItemsFields';
 export { DatePickerModal } from './DatePickerModal';

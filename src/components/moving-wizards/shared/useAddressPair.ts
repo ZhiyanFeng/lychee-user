@@ -17,7 +17,7 @@ export interface UseAddressPairSeed {
  * Conditional Swap (Elevator/Stairs/Parking) state and handlers, used
  * identically by both `BookingFlow` (Residential) and
  * `SmallMovingWizardScreen` (Small Moving) — both wizards reuse the same
- * `Locations`/`Step2Schedule` step components and the same
+ * `Locations`/`Schedule` step components and the same
  * `movingRequestSlice` draft shape, so this logic was previously
  * copy-pasted verbatim between the two. Each caller still owns seeding the
  * initial values from its own Redux selectors (so a remount re-seeds

@@ -19,7 +19,7 @@ interface Step3ReviewProps {
   /** Precomputed display label for the RFQ-level "How much are you moving?"
    *  choice (e.g. "2 Bed"), or `null` if not yet selected — mapping from the
    *  raw `roomsToMove` number to a label lives at the call site (see
-   *  `ROOMS_TO_MOVE_OPTIONS` in `Step2Schedule`) so this component doesn't
+   *  `ROOMS_TO_MOVE_OPTIONS` in `Schedule`) so this component doesn't
    *  need its own copy of that option list. */
   roomsToMoveLabel?: string | null;
   submitError: string | null;

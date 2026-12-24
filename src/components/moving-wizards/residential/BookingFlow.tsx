@@ -7,7 +7,7 @@ import { useColors } from '../../../hooks/useColors';
 import { useAuth } from '../../../hooks';
 import { BookingHeader } from '../shared/BookingHeader';
 import { Locations } from '../shared/Locations';
-import { Step2Schedule, ROOMS_TO_MOVE_OPTIONS } from '../shared/Step2Schedule';
+import { Schedule, ROOMS_TO_MOVE_OPTIONS } from '../shared/Schedule';
 import { Step3Review } from './Step3Review';
 import { useAddressPair } from '../shared/useAddressPair';
 import { useWizardStepExit } from '../shared/useWizardStepExit';
@@ -143,7 +143,7 @@ export function BookingFlow() {
   const [specialtyItems, setSpecialtyItemsLocal] = useState<SpecialtyItem[]>(savedSpecialtyItems);
   // The "add a new item" draft row (name + quantity, before it's committed
   // into `specialtyItems` above) — lifted up here, like every other wizard
-  // field, since `Step2Schedule` (and `SpecialtyItemsFields` inside it) only
+  // field, since `Schedule` (and `SpecialtyItemsFields` inside it) only
   // renders while `step === 2` and would otherwise wipe an in-progress draft
   // the moment the user taps "Next"/"Back" before pressing "Add Item".
   const [specialtyItemDraftName, setSpecialtyItemDraftName] = useState('');
@@ -471,7 +471,7 @@ export function BookingFlow() {
             )}
 
             {step === 2 && (
-              <Step2Schedule
+              <Schedule
                 moveDate={moveDate}
                 onChangeMoveDate={setMoveDateLocal}
                 timeWindow={timeWindow}

@@ -356,7 +356,7 @@ const movingRequestSlice = createSlice({
     setAdditionalServices: (state, action: PayloadAction<AdditionalServiceType[]>) => {
       state.additionalServices = action.payload;
     },
-    // Toggles a single chip on/off — used directly by Step2Schedule's
+    // Toggles a single chip on/off — used directly by Schedule's
     // "Additional Services" chip `onPress` rather than requiring the caller
     // to compute the next array itself.
     toggleAdditionalService: (state, action: PayloadAction<AdditionalServiceType>) => {

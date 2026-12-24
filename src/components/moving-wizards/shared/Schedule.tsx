@@ -42,7 +42,7 @@ const QUICK_NOTE_PHRASES = ['Elevator booked', 'Fragile items', 'Narrow hallway'
 // that would call it aren't rendered in that case.
 function NOOP() {}
 
-interface Step2ScheduleProps {
+interface ScheduleProps {
   moveDate: string;
   onChangeMoveDate: (value: string) => void;
   timeWindow: string;
@@ -87,9 +87,12 @@ interface Step2ScheduleProps {
 }
 
 /**
- * Step 2 of the booking wizard — "Schedule & Details": three bordered
- * NativeWind cards mirroring Step 1's "Pickup & Route" aesthetic, so the
- * screen reads as one consistent design language rather than a plain form:
+ * The "Schedule & Details" step, shared by both booking wizards (it's Step 2
+ * in Residential's `BookingFlow`, Step 3 in `SmallMovingWizardScreen` — the
+ * caller decides its position, this component doesn't assume one): three
+ * bordered NativeWind cards mirroring the "Pickup & Route" step's aesthetic,
+ * so the screen reads as one consistent design language rather than a plain
+ * form:
  *   1. Schedule — move date (calendar sheet), a segmented Morning/
  *      Afternoon/Evening time window, and a "Flexible with date" switch.
  *   2. Extra Help & Special Items — multi-select "Additional Services"
@@ -108,7 +111,7 @@ interface Step2ScheduleProps {
  * destination address, so both ends of the move are configured on the same
  * screen.
  */
-export function Step2Schedule({
+export function Schedule({
   moveDate,
   onChangeMoveDate,
   timeWindow,
@@ -130,7 +133,7 @@ export function Step2Schedule({
   roomsToMove,
   onChangeRoomsToMove,
   roomsToMoveOptions = ROOMS_TO_MOVE_OPTIONS,
-}: Step2ScheduleProps) {
+}: ScheduleProps) {
   const [datePickerVisible, setDatePickerVisible] = useState(false);
   const [isFlexibleDateState, setIsFlexibleDateState] = useState(false);
   const [additionalServicesState, setAdditionalServicesState] = useState<AdditionalServiceType[]>(
@@ -138,7 +141,7 @@ export function Step2Schedule({
   );
 
   // Controlled-with-fallback: use the caller's state/handler if provided,
-  // otherwise fall back to local state so Step2Schedule still works
+  // otherwise fall back to local state so Schedule still works
   // standalone (e.g. if a future caller doesn't need to persist these).
   const isFlexibleDate = isFlexibleDateProp ?? isFlexibleDateState;
   const setIsFlexibleDate = onChangeIsFlexibleDate ?? setIsFlexibleDateState;

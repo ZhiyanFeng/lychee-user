@@ -15,7 +15,7 @@ import { useAuth } from '../../../hooks';
 import {
   BookingHeader,
   Locations,
-  Step2Schedule,
+  Schedule,
   useAddressPair,
   useWizardStepExit,
   animateNextLayout,
@@ -92,7 +92,7 @@ const STEP_TITLES: Record<number, string> = {
  * concept selected independently in Steps 2-3, same as Residential.
  *
  * Steps 2-3 reuse the Residential Moving wizard's `Locations`/
- * `Step2Schedule` components verbatim (same Google Places autocomplete,
+ * `Schedule` components verbatim (same Google Places autocomplete,
  * property-type picker, and Dynamic Conditional Swap access-details
  * logic) — see `moving-wizards/residential/BookingFlow.tsx` for the canonical
  * reference this mirrors, including sharing the same `movingRequestSlice`
@@ -534,7 +534,7 @@ export function SmallMovingWizardScreen() {
             )}
 
             {step === 3 && (
-              <Step2Schedule
+              <Schedule
                 moveDate={moveDate}
                 onChangeMoveDate={setMoveDateLocal}
                 timeWindow={timeWindow}

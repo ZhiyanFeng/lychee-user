@@ -13,7 +13,7 @@ interface SpecialtyItemsFieldsProps {
    * The "add a new item" draft row (name + quantity, before it's committed
    * to `items` via `onAdd`) is controlled from the parent — like every
    * other field in the booking wizard — rather than held in this
-   * component's own local state. `Step2Schedule` is conditionally mounted
+   * component's own local state. `Schedule` is conditionally mounted
    * (only rendered while `step === 2`), so a draft kept in local state here
    * would be silently wiped the moment the user taps "Next"/"Back" before
    * pressing "Add Item".
