@@ -7,6 +7,7 @@ import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
 import type { AddressDetails, ParkingType } from '../../store/slices/movingRequestSlice';
 import { AccessDetailsFields } from './AccessDetailsFields';
 import { estimateRoute } from '../../utils/route';
+import { fetchDrivingRoute, type DrivingRoute } from '../../services/routesService';
 import { inferPropertyDefaults } from '../../utils/propertyDefaults';
 import { SPACING, FONT_SIZES } from '../../constants';
 
@@ -170,10 +171,38 @@ export function Locations({
   const [activeKey, setActiveKey] = useState<Slot | null>(null);
   const mapRef = useRef<MapView>(null);
 
+  // Straight-line (haversine) estimate — shown immediately as a fallback
+  // while the real driving route loads, and used if the Routes API call
+  // below fails (e.g. API not enabled, offline).
   const routeEstimate = useMemo(() => {
     if (!fromAddress || !toAddress) return null;
     return estimateRoute(fromAddress, toAddress);
   }, [fromAddress, toAddress]);
+
+  // Real driving route (actual road path + distance/duration) fetched from
+  // Google's Routes API. `null` until it resolves, at which point the map
+  // polyline and badge switch from the straight-line estimate to this.
+  const [drivingRoute, setDrivingRoute] = useState<DrivingRoute | null>(null);
+
+  useEffect(() => {
+    setDrivingRoute(null);
+    if (!fromAddress || !toAddress) return;
+
+    let cancelled = false;
+    fetchDrivingRoute(fromAddress, toAddress)
+      .then((route) => {
+        if (!cancelled) setDrivingRoute(route);
+      })
+      .catch((error) => {
+        // Falls back to the straight-line `routeEstimate` above — log for
+        // visibility (e.g. Routes API not enabled yet) without blocking the UI.
+        console.warn('fetchDrivingRoute failed, falling back to straight-line estimate:', error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fromAddress?.latitude, fromAddress?.longitude, toAddress?.latitude, toAddress?.longitude]);
 
   // Fits both markers in view whenever either address (or just its
   // coordinates) changes — `MapView` has no "auto-fit bounds" prop of its
@@ -395,10 +424,12 @@ export function Locations({
               </View>
             </Marker>
             <Polyline
-              coordinates={[
-                { latitude: fromAddress.latitude, longitude: fromAddress.longitude },
-                { latitude: toAddress.latitude, longitude: toAddress.longitude },
-              ]}
+              coordinates={
+                drivingRoute?.path ?? [
+                  { latitude: fromAddress.latitude, longitude: fromAddress.longitude },
+                  { latitude: toAddress.latitude, longitude: toAddress.longitude },
+                ]
+              }
               strokeColor={ACCENT}
               strokeWidth={3}
             />
@@ -406,8 +437,8 @@ export function Locations({
           <View style={styles.mapBadge}>
             <Feather name="navigation" size={12} color={ACCENT} />
             <Text style={styles.mapBadgeText}>
-              {routeEstimate.distanceKm.toFixed(1)} km • ~{Math.round(routeEstimate.durationMinutes)} mins
-              drive
+              {(drivingRoute ?? routeEstimate).distanceKm.toFixed(1)} km • ~
+              {Math.round((drivingRoute ?? routeEstimate).durationMinutes)} mins drive
             </Text>
           </View>
         </View>
