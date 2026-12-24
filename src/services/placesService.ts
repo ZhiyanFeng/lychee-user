@@ -1,6 +1,5 @@
-import { Platform } from 'react-native';
-import Constants from 'expo-constants';
 import { GOOGLE_PLACES_API_KEY } from '../constants';
+import { getGoogleApiAppIdentityHeaders } from './googleApiHeaders';
 
 /**
  * Thin client for Google's "Places API (New)" REST endpoints
@@ -32,30 +31,6 @@ import { GOOGLE_PLACES_API_KEY } from '../constants';
  */
 
 const PLACES_BASE_URL = 'https://places.googleapis.com/v1';
-
-// SHA-1 of android/app/debug.keystore (androiddebugkey alias), used for both
-// debug AND release builds per android/app/build.gradle's signing config.
-// Recompute via:
-//   keytool -list -v -keystore android/app/debug.keystore \
-//     -alias androiddebugkey -storepass android -keypass android
-const ANDROID_PACKAGE_NAME = 'com.lycheemove.user';
-const ANDROID_CERT_SHA1 = '5E8F16062EA3CD2C4A0D547876BAA6F38CABF625';
-
-function getAppIdentityHeaders(): Record<string, string> {
-  if (Platform.OS === 'android') {
-    return {
-      'X-Android-Package': ANDROID_PACKAGE_NAME,
-      'X-Android-Cert': ANDROID_CERT_SHA1,
-    };
-  }
-  if (Platform.OS === 'ios') {
-    const bundleId = Constants.expoConfig?.ios?.bundleIdentifier;
-    if (bundleId) {
-      return { 'X-Ios-Bundle-Identifier': bundleId };
-    }
-  }
-  return {};
-}
 
 export interface PlaceAutocompletePrediction {
   placeId: string;
@@ -116,7 +91,7 @@ async function placesFetch(path: string, options: { method: string; body?: objec
       'Content-Type': 'application/json',
       'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY,
       'X-Goog-FieldMask': options.fieldMask,
-      ...getAppIdentityHeaders(),
+      ...getGoogleApiAppIdentityHeaders(),
     },
     body: options.body ? JSON.stringify(options.body) : undefined,
   });

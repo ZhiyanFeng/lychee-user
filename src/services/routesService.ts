@@ -1,4 +1,5 @@
 import { GOOGLE_PLACES_API_KEY } from '../constants';
+import { getGoogleApiAppIdentityHeaders } from './googleApiHeaders';
 
 /**
  * Thin client for Google's Routes API (`routeadapters.googleapis.com/directions/v2:computeRoutes`),
@@ -7,7 +8,10 @@ import { GOOGLE_PLACES_API_KEY } from '../constants';
  * estimate in `src/utils/route.ts`. Requires the "Routes API" to be enabled
  * on the same Google Cloud project as `GOOGLE_PLACES_API_KEY` (Places API
  * (New) and Routes API are billed/enabled independently even though they
- * share a key).
+ * share a key), AND — since the key is restricted to "Android apps"/"iOS
+ * apps" — the `X-Android-Package`/`X-Android-Cert` (or
+ * `X-Ios-Bundle-Identifier`) headers from `getGoogleApiAppIdentityHeaders()`,
+ * or every call fails with "Permission denied on the service".
  */
 
 const ROUTES_URL = 'https://routes.googleapis.com/directions/v2:computeRoutes';
@@ -69,6 +73,7 @@ export async function fetchDrivingRoute(origin: LatLng, destination: LatLng): Pr
       'Content-Type': 'application/json',
       'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY,
       'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline',
+      ...getGoogleApiAppIdentityHeaders(),
     },
     body: JSON.stringify({
       origin: { location: { latLng: { latitude: origin.latitude, longitude: origin.longitude } } },
