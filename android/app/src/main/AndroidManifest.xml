@@ -18,6 +18,16 @@
     <meta-data android:name="expo.modules.updates.ENABLED" android:value="false"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH" android:value="ALWAYS"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS" android:value="0"/>
+    <!--
+      Maps SDK for Android key — mirrors app.json's android.config.googleMaps.apiKey
+      (same restricted key already used for the Places API (New) REST calls in
+      src/constants/index.ts's GOOGLE_PLACES_API_KEY). Added here directly since
+      this native android/ project is already generated/committed rather than
+      produced fresh by `expo prebuild` — keep both in sync if the key ever
+      rotates. Requires "Maps SDK for Android" enabled for this key in Google
+      Cloud Console (same Android app restriction already covers it).
+    -->
+    <meta-data android:name="com.google.android.geo.API_KEY" android:value="AIzaSyBcRYhjzYo0EcY8soJjHKREWYQQ5NiV2-Q"/>
     <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true" android:screenOrientation="portrait">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>

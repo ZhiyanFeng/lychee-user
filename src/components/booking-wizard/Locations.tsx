@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Feather } from '@expo/vector-icons';
 import { AddressAutocompleteInput, PropertyTypeSelector } from '../ui';
 import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
@@ -166,11 +167,32 @@ export function Locations({
   // address selection and on focusing either address field; never more
   // than one expanded at once.
   const [activeKey, setActiveKey] = useState<Slot | null>(null);
+  const mapRef = useRef<MapView>(null);
 
   const routeEstimate = useMemo(() => {
     if (!fromAddress || !toAddress) return null;
     return estimateRoute(fromAddress, toAddress);
   }, [fromAddress, toAddress]);
+
+  // Fits both markers in view whenever either address (or just its
+  // coordinates) changes — `MapView` has no "auto-fit bounds" prop of its
+  // own, so this re-runs `fitToCoordinates` imperatively via `onMapReady`
+  // (first mount) and this effect (subsequent address changes).
+  const fitMapToRoute = () => {
+    if (!fromAddress || !toAddress || !mapRef.current) return;
+    mapRef.current.fitToCoordinates(
+      [
+        { latitude: fromAddress.latitude, longitude: fromAddress.longitude },
+        { latitude: toAddress.latitude, longitude: toAddress.longitude },
+      ],
+      { edgePadding: { top: 24, right: 24, bottom: 24, left: 24 }, animated: false }
+    );
+  };
+
+  useEffect(() => {
+    fitMapToRoute();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromAddress?.latitude, fromAddress?.longitude, toAddress?.latitude, toAddress?.longitude]);
 
   const handleSelectPlace = (slot: Slot, place: GooglePlaceSelection) => {
     onSelectPlace(slot, place);
@@ -324,15 +346,45 @@ export function Locations({
         </View>
       </View>
 
-      {routeEstimate && (
+      {routeEstimate && fromAddress && toAddress && (
         <View style={styles.mapPreviewCard}>
-          <View style={styles.mapLine} />
-          <View style={[styles.mapPin, styles.mapPinA]}>
-            <Text style={styles.mapPinText}>A</Text>
-          </View>
-          <View style={[styles.mapPin, styles.mapPinB]}>
-            <Text style={styles.mapPinText}>B</Text>
-          </View>
+          <MapView
+            ref={mapRef}
+            style={StyleSheet.absoluteFillObject}
+            provider={PROVIDER_GOOGLE}
+            initialRegion={{
+              latitude: (fromAddress.latitude + toAddress.latitude) / 2,
+              longitude: (fromAddress.longitude + toAddress.longitude) / 2,
+              latitudeDelta: Math.abs(fromAddress.latitude - toAddress.latitude) * 1.8 + 0.02,
+              longitudeDelta: Math.abs(fromAddress.longitude - toAddress.longitude) * 1.8 + 0.02,
+            }}
+            onMapReady={fitMapToRoute}
+            scrollEnabled={false}
+            zoomEnabled={false}
+            pitchEnabled={false}
+            rotateEnabled={false}
+            toolbarEnabled={false}
+            liteMode
+          >
+            <Marker coordinate={{ latitude: fromAddress.latitude, longitude: fromAddress.longitude }}>
+              <View style={[styles.mapPin, styles.mapPinA]}>
+                <Text style={styles.mapPinText}>A</Text>
+              </View>
+            </Marker>
+            <Marker coordinate={{ latitude: toAddress.latitude, longitude: toAddress.longitude }}>
+              <View style={[styles.mapPin, styles.mapPinB]}>
+                <Text style={styles.mapPinText}>B</Text>
+              </View>
+            </Marker>
+            <Polyline
+              coordinates={[
+                { latitude: fromAddress.latitude, longitude: fromAddress.longitude },
+                { latitude: toAddress.latitude, longitude: toAddress.longitude },
+              ]}
+              strokeColor={ACCENT}
+              strokeWidth={3}
+            />
+          </MapView>
           <View style={styles.mapBadge}>
             <Feather name="navigation" size={12} color={ACCENT} />
             <Text style={styles.mapBadgeText}>
@@ -449,32 +501,19 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
     justifyContent: 'center',
   },
-  mapLine: {
-    position: 'absolute',
-    left: 28,
-    right: 28,
-    top: '50%',
-    height: 3,
-    backgroundColor: ACCENT,
-    borderRadius: 2,
-    transform: [{ rotate: '-8deg' }],
-  },
   mapPin: {
-    position: 'absolute',
     width: 24,
     height: 24,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
   mapPinA: {
-    left: 20,
-    top: '55%',
     backgroundColor: '#10B981',
   },
   mapPinB: {
-    right: 20,
-    top: '28%',
     backgroundColor: '#EF4444',
   },
   mapPinText: {

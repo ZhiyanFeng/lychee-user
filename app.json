@@ -13,7 +13,10 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "config": {
+        "googleMapsApiKey": "AIzaSyBcRYhjzYo0EcY8soJjHKREWYQQ5NiV2-Q"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -24,7 +27,12 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.lycheemove.user",
       "googleServicesFile": "./google-services.json",
-      "newArchEnabled": true
+      "newArchEnabled": true,
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyBcRYhjzYo0EcY8soJjHKREWYQQ5NiV2-Q"
+        }
+      }
     },
     "web": {
       "favicon": "./src/assets/favicon.png"
