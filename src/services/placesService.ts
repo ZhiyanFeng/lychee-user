@@ -79,6 +79,13 @@ export interface PlaceDetails {
   latitude: number;
   longitude: number;
   addressComponents: AddressComponent[];
+  /**
+   * Google's place-category tags (e.g. `['subpremise', 'premise']`,
+   * `['storage', 'moving_company']`). Used by `inferPropertyDefaults`
+   * (`src/utils/propertyDefaults.ts`) to guess an initial property type
+   * for the address — not persisted anywhere, purely a client-side hint.
+   */
+  types: string[];
 }
 
 // Generates an opaque per-session token (not cryptographically secure, just
@@ -152,7 +159,7 @@ export async function fetchPlacePredictions(input: string): Promise<PlaceAutocom
 export async function fetchPlaceDetails(placeId: string): Promise<PlaceDetails> {
   const data = await placesFetch(`/places/${placeId}?sessionToken=${currentSessionToken}`, {
     method: 'GET',
-    fieldMask: 'id,formattedAddress,location,addressComponents',
+    fieldMask: 'id,formattedAddress,location,addressComponents,types',
   });
 
   return {
@@ -161,5 +168,6 @@ export async function fetchPlaceDetails(placeId: string): Promise<PlaceDetails> 
     latitude: data.location?.latitude,
     longitude: data.location?.longitude,
     addressComponents: data.addressComponents ?? [],
+    types: data.types ?? [],
   };
 }

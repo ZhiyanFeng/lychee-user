@@ -41,6 +41,14 @@ export interface GooglePlaceSelection {
    * should fall back to `formattedAddress`.
    */
   streetAddress?: string;
+  /**
+   * Google's place-category tags and raw address components, passed
+   * through unmodified so callers can feed this selection straight into
+   * `inferPropertyDefaults` (`src/utils/propertyDefaults.ts`) to guess an
+   * initial property type — not persisted/submitted anywhere itself.
+   */
+  types?: string[];
+  addressComponents?: AddressComponentLike[];
 }
 
 interface AddressComponentLike {
@@ -200,6 +208,8 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
         latitude: place.latitude,
         longitude: place.longitude,
         ...parsed,
+        types: place.types,
+        addressComponents: place.addressComponents,
       });
       setApiError(null);
       startNewPlacesSession();

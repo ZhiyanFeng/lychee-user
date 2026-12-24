@@ -6,6 +6,7 @@ import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
 import type { AddressDetails, ParkingType } from '../../store/slices/movingRequestSlice';
 import { AccessDetailsFields } from './AccessDetailsFields';
 import { estimateRoute } from '../../utils/route';
+import { inferPropertyDefaults } from '../../utils/propertyDefaults';
 import { SPACING, FONT_SIZES } from '../../constants';
 
 type Slot = 'from' | 'to';
@@ -174,6 +175,26 @@ export function Locations({
   const handleSelectPlace = (slot: Slot, place: GooglePlaceSelection) => {
     onSelectPlace(slot, place);
     setActiveKey(slot);
+
+    // Auto-detect + select a starting property type from the resolved
+    // place, so the user isn't forced to manually set every pill for the
+    // common cases (see `inferPropertyDefaults`'s doc comment). Only acts
+    // when a matching option exists in the real backend-driven
+    // `propertyTypes` list; silently no-ops otherwise (e.g. if that lookup
+    // hasn't finished loading yet).
+    const defaults = inferPropertyDefaults(place);
+    const matchedOption = propertyTypes.find((option) => option.slug === defaults.propertyTypeSlug);
+    if (!matchedOption) return;
+
+    const onSelectType = slot === 'from' ? onSelectPickupPropertyType : onSelectDestinationPropertyType;
+    const onChangeElevator = slot === 'from' ? onChangePickupElevator : onChangeDestinationElevator;
+    const onChangeStairs = slot === 'from' ? onChangePickupStairs : onChangeDestinationStairs;
+    const onChangeParking = slot === 'from' ? onChangePickupParking : onChangeDestinationParking;
+
+    onSelectType(matchedOption);
+    if (defaults.hasElevator != null) onChangeElevator(defaults.hasElevator);
+    if (defaults.stairsFlights != null) onChangeStairs(defaults.stairsFlights);
+    if (defaults.parkingType) onChangeParking(defaults.parkingType);
   };
 
   /** Renders a property-type + access-details panel, or its collapsed summary chip. */
