@@ -196,7 +196,7 @@ export default function ExploreScreen() {
     <View style={styles.screen}>
       <SafeAreaView style={styles.brandSafeArea} edges={['top']}>
         <View style={styles.brandBar}>
-          <Image source={require('../../assets/icon.png')} style={styles.brandLogo} />
+          <Image source={require('../../assets/lychee.png')} style={styles.brandLogo} />
           <Text style={styles.brandWordmark}>Lychee Move</Text>
         </View>
       </SafeAreaView>
