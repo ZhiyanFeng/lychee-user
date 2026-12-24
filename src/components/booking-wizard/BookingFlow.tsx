@@ -1,15 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, LayoutAnimation, UIManager, Alert } from 'react-native';
+import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Container, Layout, Button, Text } from '../ui';
-import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
 import { useColors } from '../../hooks/useColors';
 import { useAuth } from '../../hooks';
 import { BookingHeader } from './BookingHeader';
 import { Locations } from './Locations';
 import { Step2Schedule, ROOMS_TO_MOVE_OPTIONS } from './Step2Schedule';
 import { Step3Review } from './Step3Review';
+import { useAddressPair } from './useAddressPair';
+import { useWizardStepExit } from './useWizardStepExit';
+import { animateNextLayout } from './wizardAnimation';
 import { spacing } from '../../../themes';
 import { isFutureDate } from '../../utils/date';
 import { useAppDispatch, useAppSelector } from '../../store';
@@ -17,7 +19,6 @@ import { fetchRfqLookups, selectPropertyTypes } from '../../store/slices/rfqLook
 import { fetchUser, selectUser, selectUserExists } from '../../store/slices/userSlice';
 import { fetchOpenRequests } from '../../store/slices/openRequestSlice';
 import {
-  AddressDetails,
   ParkingType,
   SpecialtyItem,
   setAddress,
@@ -57,26 +58,12 @@ import type { AdditionalServiceType } from '../../types';
 // Redux on re-entry).
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TOTAL_STEPS = 3;
-type Slot = 'from' | 'to';
 
 const STEP_TITLES: Record<number, string> = {
   1: 'Pickup & Route',
   2: 'Schedule & Details',
   3: 'Review & Submit',
 };
-
-// LayoutAnimation on Android requires this experimental flag (a no-op, and
-// safe to call repeatedly, on iOS/Fabric where it's already enabled or
-// doesn't apply). Guarded by a feature check since the API is being phased
-// out on the New Architecture and may not exist on every RN version.
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
-/** Schedules the next layout-affecting state update to animate in/out smoothly. */
-function animateNextLayout() {
-  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-}
 
 /**
  * Parent form-state manager for the 3-step hourly-billing/bidding booking
@@ -128,21 +115,28 @@ export function BookingFlow() {
   const { user: cognitoUser } = useAuth();
 
   const [step, setStep] = useState(savedWizardStep || 1);
-  const [fromAddress, setFromAddress] = useState<AddressDetails | null>(savedFromAddress);
-  const [toAddress, setToAddress] = useState<AddressDetails | null>(savedToAddress);
-  const [roomsToMove, setRoomsToMoveLocal] = useState<number | null>(savedRoomsToMove);
-  // Property type is picked via a bottom-sheet trigger, captured per
-  // address since the pickup and destination properties can be different
-  // kinds of buildings. Seed both slots from whatever property type was
-  // already saved (e.g. navigating back into the wizard after completing a
-  // profile) — previously only "from" was restored, which silently dropped
-  // Step 2's destination property type / Access Details on remount.
-  const [selectedPropertyTypeBySlot, setSelectedPropertyTypeBySlot] = useState<
-    Record<Slot, PropertyTypeOption | null>
-  >({
-    from: savedPropertyType,
-    to: savedDestinationPropertyType,
+  const {
+    fromAddress,
+    toAddress,
+    selectedPropertyTypeBySlot,
+    handleSelectPlace,
+    handleLogisticsChange,
+    handleClearPlace,
+    handleSelectPickupPropertyType,
+    handleSelectDestinationPropertyType,
+    handleChangeElevator,
+    elevatorAnswerMissing,
+  } = useAddressPair({
+    fromAddress: savedFromAddress,
+    toAddress: savedToAddress,
+    // Seed both slots from whatever property type was already saved (e.g.
+    // navigating back into the wizard after completing a profile) —
+    // previously only "from" was restored, which silently dropped Step 2's
+    // destination property type / Access Details on remount.
+    fromPropertyType: savedPropertyType,
+    toPropertyType: savedDestinationPropertyType,
   });
+  const [roomsToMove, setRoomsToMoveLocal] = useState<number | null>(savedRoomsToMove);
   const [moveDate, setMoveDateLocal] = useState(savedMoveDate);
   const [timeWindow, setTimeWindowLocal] = useState(savedTimeWindow);
   const [notes, setNotesLocal] = useState(savedDescription);
@@ -163,112 +157,7 @@ export function BookingFlow() {
     dispatch(fetchRfqLookups());
   }, [dispatch]);
 
-  const handleSelectPlace = (slot: Slot, place: GooglePlaceSelection) => {
-    const setter = slot === 'from' ? setFromAddress : setToAddress;
-    const previous = slot === 'from' ? fromAddress : toAddress;
-    setter({
-      ...place,
-      // Preserve any logistics fields the user already filled in if they
-      // change the address search (e.g. picked the wrong suggestion first).
-      stairsFlights: previous?.stairsFlights,
-      parkingType: previous?.parkingType,
-      hasElevator: previous?.hasElevator ?? null,
-      parkingNotes: previous?.parkingNotes,
-    });
-  };
 
-  const handleLogisticsChange = (slot: Slot, changes: Partial<AddressDetails>) => {
-    const setter = slot === 'from' ? setFromAddress : setToAddress;
-    setter((prev) => (prev ? { ...prev, ...changes } : prev));
-  };
-
-  // Tapping an address field's clear (✕) button — nulls out the resolved
-  // address (and whatever property type/access details had been chosen for
-  // it) so the field goes back to its empty, unselected state.
-  const handleClearPlace = (slot: Slot) => {
-    const setter = slot === 'from' ? setFromAddress : setToAddress;
-    setter(null);
-    setSelectedPropertyTypeBySlot((prev) => ({ ...prev, [slot]: null }));
-  };
-
-  // Shared by both slots: the same Smart Defaults apply whether it's the
-  // pickup or destination property type being chosen.
-  const buildAutoDefaultChanges = (option: PropertyTypeOption): Partial<AddressDetails> => {
-    const changes: Partial<AddressDetails> = {};
-    // Basement units almost always mean at least one flight of stairs, so
-    // default it in rather than making the user re-declare something
-    // implied by the property type itself.
-    if (option.slug === 'basement') {
-      changes.stairsFlights = 1;
-    }
-    if (option.askElevator) {
-      // Reset rather than auto-default to `true`/`false` — the backend now
-      // treats this address's `hasElevator` as required once the property
-      // type asks for it, so force an explicit answer instead of silently
-      // assuming one.
-      changes.hasElevator = null;
-    } else {
-      // Not asked for this property type — any value sent is ignored and
-      // overwritten to `false` server-side, so it's safe to default here.
-      changes.hasElevator = false;
-    }
-    return changes;
-  };
-
-  const handleSelectPickupPropertyType = (option: PropertyTypeOption) => {
-    animateNextLayout(); // Access Details section is about to appear/change shape.
-    setSelectedPropertyTypeBySlot((prev) => ({ ...prev, from: option }));
-    handleLogisticsChange('from', buildAutoDefaultChanges(option));
-  };
-
-  const handleSelectDestinationPropertyType = (option: PropertyTypeOption) => {
-    animateNextLayout();
-    setSelectedPropertyTypeBySlot((prev) => ({ ...prev, to: option }));
-    handleLogisticsChange('to', buildAutoDefaultChanges(option));
-  };
-
-  // Elevator "Yes" hides/clears the Stairs selector entirely (stairsFlights
-  // is forced to 0); "No (Walk-up)" reveals it, defaulting to 1 flight
-  // unless the user had already picked a walk-up flight count before
-  // toggling back and forth. Identical rule for both pickup and destination.
-  const handleChangeElevator = (slot: Slot, hasElevator: boolean) => {
-    animateNextLayout(); // Stairs selector is about to appear/disappear.
-    const setter = slot === 'from' ? setFromAddress : setToAddress;
-    setter((prev) => {
-      if (!prev) return prev;
-      if (hasElevator) {
-        return { ...prev, hasElevator: true, stairsFlights: 0 };
-      }
-      return {
-        ...prev,
-        hasElevator: false,
-        stairsFlights: prev.stairsFlights && prev.stairsFlights > 0 ? prev.stairsFlights : 1,
-      };
-    });
-  };
-
-  const handleBack = () => {
-    animateNextLayout();
-    if (step > 1) {
-      setFormError('');
-      setStep((current) => current - 1);
-    } else {
-      // Leaving the wizard entirely at Step 1 — snapshot whatever's been
-      // entered so far into Redux first (see `persistDraftToStore`), since
-      // the root layout's <Slot /> unmounts this screen on navigation and
-      // would otherwise silently wipe it. Pinning the resume step to 1
-      // means coming back always re-lands on the same step the user left
-      // from, picking up right where they stopped. Never destructive (and
-      // never prompts) — unlike the ✕ close button, this is a "save and
-      // exit", not a "discard", so the draft stays resumable.
-      persistDraftToStore(1);
-      // Lands back on Explore specifically (not just `/(app)`'s default
-      // Home tab) — this wizard is only ever entered from Explore's
-      // "Residential Moving" card, so that's where the back arrow should
-      // return the user to, not wherever the Home tab happens to be.
-      router.replace('/(app)/explore');
-    }
-  };
 
   // Mirrors `selectHasDraftData`, but reads *local* wizard state directly
   // instead of the Redux draft — the Redux copy is only as fresh as the
@@ -287,30 +176,6 @@ export function BookingFlow() {
         notes.trim() ||
         specialtyItems.length > 0
     );
-
-  // Cancels the booking flow outright (as opposed to `handleBack`'s "save
-  // and exit"): if nothing's been entered yet there's nothing to lose, so
-  // exit straight back to Explore (see `handleBack`'s comment on why not
-  // Home); otherwise confirm first, since this wipes the draft rather than
-  // leaving it resumable.
-  const handleClose = () => {
-    if (!isDraftDirty()) {
-      router.replace('/(app)/explore');
-      return;
-    }
-    Alert.alert('Discard booking?', "Your moving details won't be saved.", [
-      { text: 'Keep Editing', style: 'cancel' },
-      {
-        text: 'Discard',
-        style: 'destructive',
-        onPress: () => {
-          skipPersistOnUnmountRef.current = true;
-          dispatch(resetMovingRequest());
-          router.replace('/(app)/explore');
-        },
-      },
-    ]);
-  };
 
   const handleAddSpecialtyItem = (item: SpecialtyItem) => {
     setSpecialtyItemsLocal((prev) => [...prev, item]);
@@ -368,6 +233,18 @@ export function BookingFlow() {
     };
   }, []);
 
+  const { handleBack, handleClose } = useWizardStepExit({
+    step,
+    setStep,
+    setFormError,
+    isDraftDirty,
+    persistDraftAtStep1: () => persistDraftToStore(1),
+    discardDraft: () => {
+      skipPersistOnUnmountRef.current = true;
+      dispatch(resetMovingRequest());
+    },
+  });
+
   // Navigates to the profile-creation screen rather than submitting. Saves
   // the in-progress draft to Redux first (see `persistDraftToStore`) so the
   // wizard's data is never lost while the user is away completing their
@@ -400,17 +277,6 @@ export function BookingFlow() {
       pathname: '/(auth)/login',
       params: { returnTo: '/moving-request' },
     } as any);
-  };
-
-  // Both addresses whose selected property type asked for an elevator
-  // answer (`askElevator: true`) must have an explicit `hasElevator`
-  // before advancing — the backend treats it as required once asked, and
-  // `buildAutoDefaultChanges` deliberately resets it to `null` on property
-  // type change rather than silently defaulting it.
-  const elevatorAnswerMissing = (slot: Slot) => {
-    const propertyType = selectedPropertyTypeBySlot[slot];
-    const address = slot === 'from' ? fromAddress : toAddress;
-    return Boolean(propertyType?.askElevator) && (address?.hasElevator ?? null) === null;
   };
 
   const handleNext = () => {

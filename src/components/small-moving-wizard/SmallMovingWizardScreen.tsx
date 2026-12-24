@@ -6,16 +6,20 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
-  LayoutAnimation,
-  UIManager,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Container, Layout, Button, Text, formatPropertyTypeLabel } from '../ui';
-import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
 import { useColors } from '../../hooks/useColors';
 import { useAuth } from '../../hooks';
-import { BookingHeader, Locations, Step2Schedule } from '../booking-wizard';
+import {
+  BookingHeader,
+  Locations,
+  Step2Schedule,
+  useAddressPair,
+  useWizardStepExit,
+  animateNextLayout,
+} from '../booking-wizard';
 import { Step1MoveType, SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS } from './Step1MoveType';
 import { Step3PhotoUpload } from './Step3PhotoUpload';
 import { Step4ReviewSubmit } from './Step4ReviewSubmit';
@@ -26,7 +30,7 @@ import { useAppDispatch, useAppSelector } from '../../store';
 import { fetchUser, selectUser, selectUserExists } from '../../store/slices/userSlice';
 import { fetchOpenRequests } from '../../store/slices/openRequestSlice';
 import { fetchRfqLookups, selectPropertyTypes } from '../../store/slices/rfqLookupsSlice';
-import type { AddressDetails, ParkingType } from '../../store/slices/movingRequestSlice';
+import type { ParkingType } from '../../store/slices/movingRequestSlice';
 import type { AdditionalServiceType } from '../../types';
 import {
   setAddress,
@@ -64,7 +68,6 @@ import {
 // client-side before ever sending it, same guard as BookingFlow.
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TOTAL_STEPS = 5;
-type Slot = 'from' | 'to';
 
 const STEP_TITLES: Record<number, string> = {
   1: 'What Are You Moving?',
@@ -73,14 +76,6 @@ const STEP_TITLES: Record<number, string> = {
   4: 'Photos',
   5: 'Review & Submit',
 };
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
-function animateNextLayout() {
-  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-}
 
 /**
  * 5-step Small Moving RFQ creation wizard using the "Stitch-at-the-End"
@@ -155,13 +150,22 @@ export function SmallMovingWizardScreen() {
 
   const [step, setStep] = useState(savedWizardStep || 1);
   const [roomsToMove, setRoomsToMoveLocal] = useState<number | null>(savedRoomsToMove);
-  const [fromAddress, setFromAddress] = useState<AddressDetails | null>(savedFromAddress);
-  const [toAddress, setToAddress] = useState<AddressDetails | null>(savedToAddress);
-  const [selectedPropertyTypeBySlot, setSelectedPropertyTypeBySlot] = useState<
-    Record<Slot, PropertyTypeOption | null>
-  >({
-    from: savedPropertyType,
-    to: savedDestinationPropertyType,
+  const {
+    fromAddress,
+    toAddress,
+    selectedPropertyTypeBySlot,
+    handleSelectPlace,
+    handleLogisticsChange,
+    handleClearPlace,
+    handleSelectPickupPropertyType,
+    handleSelectDestinationPropertyType,
+    handleChangeElevator,
+    elevatorAnswerMissing,
+  } = useAddressPair({
+    fromAddress: savedFromAddress,
+    toAddress: savedToAddress,
+    fromPropertyType: savedPropertyType,
+    toPropertyType: savedDestinationPropertyType,
   });
   const [moveDate, setMoveDateLocal] = useState(savedMoveDate);
   const [timeWindow, setTimeWindowLocal] = useState(savedTimeWindow);
@@ -183,93 +187,10 @@ export function SmallMovingWizardScreen() {
     dispatch(fetchRfqLookups());
   }, [dispatch]);
 
-  const buildAutoDefaultChanges = (option: PropertyTypeOption): Partial<AddressDetails> => {
-    const changes: Partial<AddressDetails> = {};
-    // Basement units almost always mean at least one flight of stairs.
-    if (option.slug === 'basement') {
-      changes.stairsFlights = 1;
-    }
-    if (option.askElevator) {
-      // Force an explicit answer rather than silently assuming one, since
-      // the backend now requires `hasElevator` once the property type asks
-      // for it.
-      changes.hasElevator = null;
-    } else {
-      // Not asked for this property type — any value sent is ignored/
-      // overwritten to `false` server-side, so default it safely.
-      changes.hasElevator = false;
-    }
-    return changes;
-  };
-
-  const handleSelectPlace = (slot: Slot, place: GooglePlaceSelection) => {
-    const setter = slot === 'from' ? setFromAddress : setToAddress;
-    const previous = slot === 'from' ? fromAddress : toAddress;
-    setter({
-      ...place,
-      stairsFlights: previous?.stairsFlights,
-      parkingType: previous?.parkingType,
-      hasElevator: previous?.hasElevator ?? null,
-      parkingNotes: previous?.parkingNotes,
-    });
-  };
-
-  const handleLogisticsChange = (slot: Slot, changes: Partial<AddressDetails>) => {
-    const setter = slot === 'from' ? setFromAddress : setToAddress;
-    setter((prev) => (prev ? { ...prev, ...changes } : prev));
-  };
-
-  // Tapping an address field's clear (✕) button — nulls out the resolved
-  // address (and whatever property type/access details had been chosen for
-  // it) so the field goes back to its empty, unselected state.
-  const handleClearPlace = (slot: Slot) => {
-    const setter = slot === 'from' ? setFromAddress : setToAddress;
-    setter(null);
-    setSelectedPropertyTypeBySlot((prev) => ({ ...prev, [slot]: null }));
-  };
-
   const handleSelectRoomsToMove = (value: number) => {
     animateNextLayout();
     setRoomsToMoveLocal(value);
   };
-
-  const handleSelectPickupPropertyType = (option: PropertyTypeOption) => {
-    animateNextLayout();
-    setSelectedPropertyTypeBySlot((prev) => ({ ...prev, from: option }));
-    handleLogisticsChange('from', buildAutoDefaultChanges(option));
-  };
-
-  const handleSelectDestinationPropertyType = (option: PropertyTypeOption) => {
-    animateNextLayout();
-    setSelectedPropertyTypeBySlot((prev) => ({ ...prev, to: option }));
-    handleLogisticsChange('to', buildAutoDefaultChanges(option));
-  };
-
-  const handleChangeElevator = (slot: Slot, hasElevator: boolean) => {
-    animateNextLayout();
-    const setter = slot === 'from' ? setFromAddress : setToAddress;
-    setter((prev) => {
-      if (!prev) return prev;
-      if (hasElevator) {
-        return { ...prev, hasElevator: true, stairsFlights: 0 };
-      }
-      return {
-        ...prev,
-        hasElevator: false,
-        stairsFlights: prev.stairsFlights && prev.stairsFlights > 0 ? prev.stairsFlights : 1,
-      };
-    });
-  };
-
-  // Mirrors `BookingFlow.elevatorAnswerMissing` — blocks progression past
-  // Step 2 (Pickup & Route) until any property type whose `askElevator` is
-  // true has an explicit `hasElevator` answer for that address.
-  const elevatorAnswerMissing = (slot: Slot) => {
-    const propertyType = selectedPropertyTypeBySlot[slot];
-    const address = slot === 'from' ? fromAddress : toAddress;
-    return Boolean(propertyType?.askElevator) && (address?.hasElevator ?? null) === null;
-  };
-
 
   const handlePickFromLibrary = async () => {
     setPickerError(null);
@@ -283,26 +204,6 @@ export function SmallMovingWizardScreen() {
     if (result.error) setPickerError(result.error);
   };
 
-  const handleBack = () => {
-    animateNextLayout();
-    if (step > 1) {
-      setFormError('');
-      setStep((current) => current - 1);
-      return;
-    }
-    // Leaving the wizard entirely at Step 1 — snapshot whatever's been
-    // entered so far into Redux first (see `persistDraftToStore`), since
-    // the root layout's <Slot /> unmounts this screen on navigation and
-    // would otherwise silently wipe it. Never destructive (and never
-    // prompts) — unlike the ✕ close button, this is a "save and exit",
-    // not a "discard", so the draft stays resumable.
-    persistDraftToStore(1);
-    // Lands back on Explore specifically (not just `/(app)`'s default
-    // Home tab) — this wizard is only ever entered from Explore's
-    // "Small Moving" card, so that's where the back arrow should return
-    // the user to, not wherever the Home tab happens to be.
-    router.replace('/(app)/explore');
-  };
 
   // Mirrors `selectHasDraftData`, but reads *local* wizard state directly
   // instead of the Redux draft — the Redux copy is only as fresh as the
@@ -321,30 +222,6 @@ export function SmallMovingWizardScreen() {
         notes.trim() ||
         photos.length > 0
     );
-
-  // Cancels the booking flow outright (as opposed to `handleBack`'s "save
-  // and exit"): if nothing's been entered yet there's nothing to lose, so
-  // exit straight back to Explore (see `handleBack`'s comment on why not
-  // Home); otherwise confirm first, since this wipes the draft rather than
-  // leaving it resumable.
-  const handleClose = () => {
-    if (!isDraftDirty()) {
-      router.replace('/(app)/explore');
-      return;
-    }
-    Alert.alert('Discard booking?', "Your moving details won't be saved.", [
-      { text: 'Keep Editing', style: 'cancel' },
-      {
-        text: 'Discard',
-        style: 'destructive',
-        onPress: () => {
-          skipPersistOnUnmountRef.current = true;
-          dispatch(resetMovingRequest());
-          router.replace('/(app)/explore');
-        },
-      },
-    ]);
-  };
 
   const handleNext = () => {
     if (step === 1) {
@@ -455,6 +332,18 @@ export function SmallMovingWizardScreen() {
       }
     };
   }, []);
+
+  const { handleBack, handleClose } = useWizardStepExit({
+    step,
+    setStep,
+    setFormError,
+    isDraftDirty,
+    persistDraftAtStep1: () => persistDraftToStore(1),
+    discardDraft: () => {
+      skipPersistOnUnmountRef.current = true;
+      dispatch(resetMovingRequest());
+    },
+  });
 
   // Navigates to the profile-creation screen rather than submitting. Saves
   // the in-progress draft first (see `persistDraftToStore`) so nothing is
