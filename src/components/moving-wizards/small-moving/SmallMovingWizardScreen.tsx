@@ -30,6 +30,7 @@ import { useAppDispatch, useAppSelector } from '../../../store';
 import { fetchUser, selectUser, selectUserExists } from '../../../store/slices/userSlice';
 import { fetchOpenRequests } from '../../../store/slices/openRequestSlice';
 import { fetchRfqLookups, selectPropertyTypes } from '../../../store/slices/rfqLookupsSlice';
+import { fetchServices, selectServices } from '../../../store/slices/servicesSlice';
 import type { ParkingType } from '../../../store/slices/movingRequestSlice';
 import type { AdditionalServiceType } from '../../../types';
 import {
@@ -39,6 +40,7 @@ import {
   setRoomsToMove,
   setWizardStep,
   setActiveWizard,
+  setServiceId,
   setMoveDate,
   setTimeWindow,
   setDescription,
@@ -185,11 +187,37 @@ export function SmallMovingWizardScreen() {
 
   useEffect(() => {
     dispatch(fetchRfqLookups());
+    // Pre-warms `services` (thunk's `condition` guard makes this a no-op if
+    // Explore already fetched it) so `handleSwitchToResidential` below can
+    // resolve Residential Moving's numeric `serviceId` without a loading
+    // state of its own.
+    dispatch(fetchServices());
   }, [dispatch]);
+
+  const services = useAppSelector(selectServices);
 
   const handleSelectRoomsToMove = (value: number) => {
     animateNextLayout();
     setRoomsToMoveLocal(value);
+  };
+
+  // Redirects Step 1 to the Residential Moving wizard instead — mirrors
+  // Explore's own service-switch flow (`proceedToService`): resets the
+  // shared `movingRequestSlice` draft (this wizard's Step 1 selection is
+  // the only input so far, so there's nothing worth confirming before
+  // discarding it) and hands off `serviceId`/`activeWizard` so Residential's
+  // `BookingFlow` starts clean rather than inheriting Small Moving's tag.
+  const handleSwitchToResidential = () => {
+    const residentialService = services.find((service) => service.code === 'RESIDENTIAL_MOVING');
+    dispatch(resetMovingRequest());
+    if (residentialService) {
+      dispatch(setServiceId(Number(residentialService.id)));
+    }
+    dispatch(setActiveWizard('residential'));
+    router.replace({
+      pathname: '/moving-request',
+      params: residentialService ? { serviceId: String(residentialService.id) } : undefined,
+    } as any);
   };
 
   const handlePickFromLibrary = async () => {
@@ -476,7 +504,7 @@ export function SmallMovingWizardScreen() {
   const needsProfile = userExists === false;
 
   return (
-    <Container>
+    <Container style={step === 1 ? styles.moveSizeBackground : undefined}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
@@ -486,13 +514,15 @@ export function SmallMovingWizardScreen() {
           contentContainerStyle={[styles.scrollContent, step === 2 && styles.scrollContentFill]}
           keyboardShouldPersistTaps="handled"
         >
-          <BookingHeader
-            title={STEP_TITLES[step]}
-            step={step}
-            totalSteps={TOTAL_STEPS}
-            onBack={handleBack}
-            onClose={handleClose}
-          />
+          <View style={step === 1 ? styles.moveSizeHeaderWrap : undefined}>
+            <BookingHeader
+              title={STEP_TITLES[step]}
+              step={step}
+              totalSteps={TOTAL_STEPS}
+              onBack={handleBack}
+              onClose={handleClose}
+            />
+          </View>
           <Layout spacing={spacing.lg} style={step === 2 && styles.layoutFill}>
             {formError ? (
               <Text variant="caption" style={{ color: '#FF3B30' }}>
@@ -504,6 +534,7 @@ export function SmallMovingWizardScreen() {
               <MoveSize
                 value={roomsToMove}
                 onSelectRoomsToMove={handleSelectRoomsToMove}
+                onSwitchToResidential={handleSwitchToResidential}
               />
             )}
 
@@ -595,9 +626,9 @@ export function SmallMovingWizardScreen() {
           style={[
             styles.footer,
             {
-              borderTopWidth: step === 2 ? 1 : StyleSheet.hairlineWidth,
-              borderTopColor: step === 2 ? '#E2E8F0' : colors.border,
-              backgroundColor: step === 2 ? '#FFFFFF' : colors.background,
+              borderTopWidth: step === 1 || step === 2 ? 1 : StyleSheet.hairlineWidth,
+              borderTopColor: step === 1 || step === 2 ? '#E2E8F0' : colors.border,
+              backgroundColor: step === 1 || step === 2 ? '#FFFFFF' : colors.background,
               paddingBottom: Math.max(insets.bottom, spacing.md),
             },
           ]}
@@ -615,6 +646,7 @@ export function SmallMovingWizardScreen() {
               }
               onPress={handleNext}
               disabled={step === 4 && isUploading}
+              style={step === 1 ? styles.moveSizeCta : undefined}
             />
           ) : needsAuth ? (
             <Button title="Create Account" onPress={handleRegister} />
@@ -659,5 +691,30 @@ const styles = StyleSheet.create({
     marginHorizontal: -16, // Cancels Container's 16px padding so the
     // footer's border/background span the full screen width.
     paddingHorizontal: 16,
+  },
+  // Step 1 ("What Are You Moving?") uses the same cool light-gray canvas
+  // as Steps 2-3 (`Locations`/`Schedule`'s panel background) so its white
+  // selection cards stand out — other steps keep Container's default
+  // themed background.
+  moveSizeBackground: {
+    backgroundColor: '#F8FAFC',
+  },
+  // Gives Step 1's header its own solid white bar (contrasting with
+  // `moveSizeBackground`'s gray canvas behind it), spanning the full
+  // screen width by cancelling Container's 16px padding — same technique
+  // `footer` uses above.
+  moveSizeHeaderWrap: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: -16,
+    paddingHorizontal: 16,
+    paddingTop: spacing.sm,
+    marginBottom: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  // Overrides the default themed primary-color CTA with Step 1's
+  // pixel-mandated `#0066FF` accent, matching `MoveSize`'s own palette.
+  moveSizeCta: {
+    backgroundColor: '#0066FF',
   },
 });
