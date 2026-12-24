@@ -22,6 +22,7 @@ const CARD_BORDER = '#E2E8F0';
 const INPUT_BORDER = '#CBD5E1';
 const PANEL_BG = '#F8FAFC';
 const TEXT_PRIMARY = '#111827';
+const TEXT_MUTED = '#64748B';
 
 interface LocationsProps {
   fromAddress: AddressDetails | null;
@@ -248,6 +249,12 @@ export function Locations({
 
     return (
       <View style={styles.panel}>
+        {propertyType && (
+          <Pressable onPress={() => setActiveKey(null)} style={styles.panelCollapseRow} hitSlop={8}>
+            <Text style={styles.panelCollapseText}>Collapse</Text>
+            <Feather name="chevron-up" size={16} color={TEXT_MUTED} />
+          </Pressable>
+        )}
         <PropertyTypeRow
           label={label}
           options={propertyTypes}
@@ -491,6 +498,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: TEXT_PRIMARY,
     marginRight: SPACING.sm,
+  },
+  panelCollapseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginBottom: SPACING.sm,
+  },
+  panelCollapseText: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '600',
+    color: TEXT_MUTED,
+    marginRight: 2,
   },
   mapPreviewCard: {
     height: 110,
