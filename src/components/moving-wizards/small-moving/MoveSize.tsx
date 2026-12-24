@@ -12,8 +12,6 @@ const CARD_BORDER = '#E2E8F0';
 const TEXT_PRIMARY = '#0F172A';
 const TEXT_MUTED = '#64748B';
 const DESCRIPTION_TEXT = '#475569';
-const ICON_BADGE_BG_ACTIVE = '#DBEAFE';
-const ICON_BADGE_BG_INACTIVE = '#F1F5F9';
 const CHECK_CIRCLE_BORDER = '#CBD5E1';
 const CALLOUT_BG = '#F1F5F9';
 const CALLOUT_TITLE = '#334155';
@@ -22,13 +20,18 @@ const CALLOUT_ICON = '#475569';
 // Small Moving only ever submits `roomsToMove` as 0 or 1 — any other value
 // is a 400 from the backend for this service. Each card's copy/icon lives
 // alongside its `value`/`label` here so the selection UI and the backend
-// payload mapping can never drift apart.
+// payload mapping can never drift apart. `iconColor`/`iconBg` give each
+// card its own distinct, always-on icon color (not just blue-on-select) so
+// the two options stay visually distinguishable even when neither is
+// selected yet.
 const CARDS: {
   value: number;
   label: string;
   description: string;
   tagline: string;
   icon: keyof typeof Ionicons.glyphMap;
+  iconColor: string;
+  iconBg: string;
 }[] = [
   {
     value: 0,
@@ -36,6 +39,8 @@ const CARDS: {
     description: '1–5 individual items like a sofa, mattress, desk, or appliance.',
     tagline: 'Best for single pieces or store pickups',
     icon: 'cube-outline',
+    iconColor: '#D97706',
+    iconBg: '#FEF3C7',
   },
   {
     value: 1,
@@ -43,6 +48,8 @@ const CARDS: {
     description: 'Bedroom furniture plus 5–15 boxes or storage bins.',
     tagline: 'Fits a bed frame, dresser, desk & personal items',
     icon: 'bed-outline',
+    iconColor: '#0D9488',
+    iconBg: '#CCFBF1',
   },
 ];
 
@@ -91,13 +98,8 @@ export function MoveSize({ value, onSelectRoomsToMove, onSwitchToResidential }: 
               style={[styles.card, selected ? styles.cardSelected : styles.cardUnselected]}
             >
               <View style={styles.cardTopRow}>
-                <View
-                  style={[
-                    styles.iconBadge,
-                    selected ? styles.iconBadgeSelected : styles.iconBadgeUnselected,
-                  ]}
-                >
-                  <Ionicons name={card.icon} size={24} color={selected ? ACCENT : TEXT_MUTED} />
+                <View style={[styles.iconBadge, { backgroundColor: card.iconBg }]}>
+                  <Ionicons name={card.icon} size={24} color={card.iconColor} />
                 </View>
                 <View
                   style={[
@@ -167,12 +169,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  iconBadgeSelected: {
-    backgroundColor: ICON_BADGE_BG_ACTIVE,
-  },
-  iconBadgeUnselected: {
-    backgroundColor: ICON_BADGE_BG_INACTIVE,
   },
   checkCircle: {
     width: 22,
