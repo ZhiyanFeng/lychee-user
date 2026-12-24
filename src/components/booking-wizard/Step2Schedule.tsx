@@ -104,7 +104,7 @@ interface Step2ScheduleProps {
  * `ADDITIONAL_SERVICE_OPTIONS` above for the label<->enum-value mapping.
  *
  * Destination move scope + access details used to live here but now live
- * on the "Pickup & Route" step (`<Step1Locations />`), right below the
+ * on the "Pickup & Route" step (`<Locations />`), right below the
  * destination address, so both ends of the move are configured on the same
  * screen.
  */

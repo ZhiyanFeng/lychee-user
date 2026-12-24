@@ -15,7 +15,7 @@ import { Container, Layout, Button, Text, formatPropertyTypeLabel } from '../ui'
 import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
 import { useColors } from '../../hooks/useColors';
 import { useAuth } from '../../hooks';
-import { BookingHeader, Step1Locations, Step2Schedule } from '../booking-wizard';
+import { BookingHeader, Locations, Step2Schedule } from '../booking-wizard';
 import { Step1MoveType, SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS } from './Step1MoveType';
 import { Step3PhotoUpload } from './Step3PhotoUpload';
 import { Step4ReviewSubmit } from './Step4ReviewSubmit';
@@ -96,7 +96,7 @@ function animateNextLayout() {
  * Apartment/Basement/Storage Unit) is now a fully separate, per-address
  * concept selected independently in Steps 2-3, same as Residential.
  *
- * Steps 2-3 reuse the Residential Moving wizard's `Step1Locations`/
+ * Steps 2-3 reuse the Residential Moving wizard's `Locations`/
  * `Step2Schedule` components verbatim (same Google Places autocomplete,
  * property-type picker, and Dynamic Conditional Swap access-details
  * logic) — see `booking-wizard/BookingFlow.tsx` for the canonical
@@ -605,7 +605,7 @@ export function SmallMovingWizardScreen() {
             )}
 
             {step === 2 && (
-              <Step1Locations
+              <Locations
                 fromAddress={fromAddress}
                 toAddress={toAddress}
                 pickupPropertyType={selectedPropertyTypeBySlot.from}
@@ -686,7 +686,7 @@ export function SmallMovingWizardScreen() {
 
         {/* Sticky bottom footer: keeps the Next/Submit action pinned to the
             bottom of every step instead of scrolling away with the content
-            above, mirroring `PickupRouteScreen`'s footer pattern. */}
+            above. */}
         <View
           style={[
             styles.footer,

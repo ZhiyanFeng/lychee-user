@@ -83,6 +83,14 @@ interface AddressAutocompleteInputProps {
    */
   onSelectPlace: (place: GooglePlaceSelection) => void;
   /**
+   * Fired when the text input gains focus — purely informational (doesn't
+   * affect the dropdown logic above), for callers that need to know which
+   * field the user is actively editing (e.g. `<Locations />`'s
+   * single-active-accordion, which re-expands a stop's details the moment
+   * its address field is focused).
+   */
+  onFocus?: () => void;
+  /**
    * Stacking order for the suggestion dropdown. When rendering multiple
    * autocomplete fields stacked vertically (e.g. pickup above destination),
    * give the upper field a higher zIndex so its dropdown isn't clipped by
@@ -104,6 +112,7 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
   placeholder,
   value,
   onSelectPlace,
+  onFocus,
   zIndex = 1,
 }) => {
   const { colors } = useTheme();
@@ -198,7 +207,10 @@ export const AddressAutocompleteInput: React.FC<AddressAutocompleteInputProps> =
         placeholderTextColor={colors.border}
         value={text}
         onChangeText={handleChangeText}
-        onFocus={() => setShowDropdown(predictions.length > 0)}
+        onFocus={() => {
+          setShowDropdown(predictions.length > 0);
+          onFocus?.();
+        }}
       />
       {loading && (
         <ActivityIndicator size="small" color={colors.primary} style={styles.loader} />

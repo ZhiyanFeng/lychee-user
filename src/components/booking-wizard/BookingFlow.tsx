@@ -7,7 +7,7 @@ import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
 import { useColors } from '../../hooks/useColors';
 import { useAuth } from '../../hooks';
 import { BookingHeader } from './BookingHeader';
-import { Step1Locations } from './Step1Locations';
+import { Locations } from './Locations';
 import { Step2Schedule, ROOMS_TO_MOVE_OPTIONS } from './Step2Schedule';
 import { Step3Review } from './Step3Review';
 import { spacing } from '../../../themes';
@@ -563,7 +563,7 @@ export function BookingFlow() {
             ) : null}
 
             {step === 1 && (
-              <Step1Locations
+              <Locations
                 fromAddress={fromAddress}
                 toAddress={toAddress}
                 pickupPropertyType={selectedPropertyTypeBySlot.from}
@@ -585,9 +585,7 @@ export function BookingFlow() {
                   handleLogisticsChange('to', { parkingType })
                 }
                 pickupLabel="Pickup Property Type"
-                pickupPlaceholder="Select property type"
                 destinationLabel="Destination Property Type"
-                destinationPlaceholder="Select destination property type"
               />
             )}
 
@@ -640,7 +638,7 @@ export function BookingFlow() {
 
         {/* Sticky bottom footer: keeps the Next/Submit action pinned to the
             bottom of every step instead of scrolling away with the content
-            above, mirroring `PickupRouteScreen`'s footer pattern. */}
+            above. */}
         <View
           style={[
             styles.footer,
