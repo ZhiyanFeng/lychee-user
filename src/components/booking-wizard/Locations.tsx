@@ -20,7 +20,6 @@ const CARD_BORDER = '#E2E8F0';
 const INPUT_BORDER = '#CBD5E1';
 const PANEL_BG = '#F8FAFC';
 const TEXT_PRIMARY = '#111827';
-const TEXT_MUTED = '#64748B';
 
 interface LocationsProps {
   fromAddress: AddressDetails | null;
@@ -55,15 +54,6 @@ const PARKING_LABELS: Record<ParkingType, string> = {
   street: 'Street',
 };
 
-let nextExtraStopId = 1;
-
-/** A purely local, UI-only intermediate stop — see the doc comment on `Locations` below. */
-interface ExtraStop {
-  id: string;
-  address: AddressDetails | null;
-  propertyType: PropertyTypeOption | null;
-}
-
 /** Builds the collapsed-chip summary text, e.g. "Apartment • 1 Flight • Driveway". */
 function summarizeDetails(propertyType: PropertyTypeOption, address: AddressDetails): string {
   const parts: string[] = [propertyType.displayName];
@@ -90,14 +80,6 @@ function summarizeDetails(propertyType: PropertyTypeOption, address: AddressDeta
   }
 
   return parts.join(' • ');
-}
-
-/** Builds a bare-minimum `AddressDetails` from a freshly-resolved Google Place. */
-function placeToAddressDetails(place: GooglePlaceSelection): AddressDetails {
-  return {
-    ...place,
-    hasElevator: null,
-  };
 }
 
 /**
@@ -143,28 +125,20 @@ const ACCESS_DETAILS_COLORS = {
 
 /**
  * Shared "Pickup & Route" step — a single unified card connecting the
- * Pickup and Destination rows (plus any extra stops) along a dashed
- * timeline (green dot / red pin), and a decorative route-preview card once
- * both addresses resolve. Matches the "Pickup & Route" mockup's exact
- * palette (`#0066FF` accent, `#E2E8F0`/`#F8FAFC` card tones). Used as Step 1
- * by `<BookingFlow />` (Residential Moving) and as Step 2 by
- * `<SmallMovingWizardScreen />` (Small Moving) — purely presentational for
- * the pickup/destination pair; all of that state lives in the parent
- * wizard so it survives moving back and forth between steps.
+ * Pickup and Destination rows along a dashed timeline (green dot / red
+ * pin), and a decorative route-preview card once both addresses resolve.
+ * Matches the "Pickup & Route" mockup's exact palette (`#0066FF` accent,
+ * `#E2E8F0`/`#F8FAFC` card tones). Used as Step 1 by `<BookingFlow />`
+ * (Residential Moving) and as Step 2 by `<SmallMovingWizardScreen />`
+ * (Small Moving) — purely presentational for the pickup/destination pair;
+ * all of that state lives in the parent wizard so it survives moving back
+ * and forth between steps.
  *
  * Progressive disclosure + single-active accordion: each row's property
  * type / access-details panel stays completely hidden until that address
  * resolves, then auto-expands. Only one row's panel is expanded at a
  * time — selecting/focusing a different address collapses the others'
  * panels into a one-line summary chip (tap to re-expand).
- *
- * Extra stops (mockup section "+ Add an extra stop") are intentionally
- * **local, UI-only state** — `AddressDetails`/`movingRequestSlice`/the
- * backend's `createRfq` contract only model a single origin/destination
- * pair (see `submitMovingRequest`'s doc comment), so anything added here
- * isn't persisted or submitted today. They're included so the
- * row/accordion/panel UI matches the mockup; wiring them into a real
- * multi-stop RFQ needs a backend contract change first.
  */
 export function Locations({
   fromAddress,
@@ -187,11 +161,10 @@ export function Locations({
   moveScopeReadOnly = false,
 }: LocationsProps) {
   // Which row's property-type/access-details panel is currently expanded —
-  // `null` until at least one address has been selected, or the id of an
-  // extra stop. Auto-set on address selection and on focusing any address
-  // field; never more than one expanded at once.
-  const [activeKey, setActiveKey] = useState<string | null>(null);
-  const [extraStops, setExtraStops] = useState<ExtraStop[]>([]);
+  // `null` until at least one address has been selected. Auto-set on
+  // address selection and on focusing either address field; never more
+  // than one expanded at once.
+  const [activeKey, setActiveKey] = useState<Slot | null>(null);
 
   const routeEstimate = useMemo(() => {
     if (!fromAddress || !toAddress) return null;
@@ -203,64 +176,9 @@ export function Locations({
     setActiveKey(slot);
   };
 
-  const handleAddExtraStop = () => {
-    const id = `extra-${nextExtraStopId++}`;
-    setExtraStops((prev) => [...prev, { id, address: null, propertyType: null }]);
-  };
-
-  const handleRemoveExtraStop = (id: string) => {
-    setExtraStops((prev) => prev.filter((stop) => stop.id !== id));
-    setActiveKey((current) => (current === id ? null : current));
-  };
-
-  const handleSelectExtraStopPlace = (id: string, place: GooglePlaceSelection) => {
-    setExtraStops((prev) =>
-      prev.map((stop) => (stop.id === id ? { ...stop, address: placeToAddressDetails(place) } : stop))
-    );
-    setActiveKey(id);
-  };
-
-  const handleClearExtraStopPlace = (id: string) => {
-    setExtraStops((prev) =>
-      prev.map((stop) => (stop.id === id ? { ...stop, address: null, propertyType: null } : stop))
-    );
-  };
-
-  const handleSelectExtraStopPropertyType = (id: string, option: PropertyTypeOption) => {
-    setExtraStops((prev) =>
-      prev.map((stop) => (stop.id === id ? { ...stop, propertyType: option } : stop))
-    );
-  };
-
-  const handleChangeExtraStopElevator = (id: string, hasElevator: boolean) => {
-    setExtraStops((prev) =>
-      prev.map((stop) =>
-        stop.address && stop.id === id ? { ...stop, address: { ...stop.address, hasElevator } } : stop
-      )
-    );
-  };
-
-  const handleChangeExtraStopStairs = (id: string, count: number) => {
-    setExtraStops((prev) =>
-      prev.map((stop) =>
-        stop.address && stop.id === id
-          ? { ...stop, address: { ...stop.address, stairsFlights: count } }
-          : stop
-      )
-    );
-  };
-
-  const handleChangeExtraStopParking = (id: string, parkingType: ParkingType) => {
-    setExtraStops((prev) =>
-      prev.map((stop) =>
-        stop.address && stop.id === id ? { ...stop, address: { ...stop.address, parkingType } } : stop
-      )
-    );
-  };
-
   /** Renders a property-type + access-details panel, or its collapsed summary chip. */
   const renderDetailsPanel = (
-    key: string,
+    key: Slot,
     address: AddressDetails,
     propertyType: PropertyTypeOption | null,
     label: string,
@@ -326,7 +244,7 @@ export function Locations({
               label=""
               placeholder="Search pickup address..."
               value={fromAddress?.formattedAddress}
-              zIndex={extraStops.length + 2}
+              zIndex={2}
               onSelectPlace={(place) => handleSelectPlace('from', place)}
               onFocus={() => setActiveKey('from')}
               onClear={onClearPlace ? () => onClearPlace('from') : undefined}
@@ -346,46 +264,6 @@ export function Locations({
               )}
           </View>
         </View>
-
-        {/* Extra stops — local UI-only state, see doc comment above. */}
-        {extraStops.map((stop, index) => (
-          <View key={stop.id} style={styles.stopRow}>
-            <View style={styles.timelineColumn}>
-              <View style={styles.extraDot} />
-              <View style={styles.timelineConnector} />
-            </View>
-            <View style={styles.stopContent}>
-              <View style={styles.stopHeaderRow}>
-                <Text style={styles.stopHeaderLabel}>Stop {index + 1}</Text>
-                <Pressable onPress={() => handleRemoveExtraStop(stop.id)} hitSlop={8}>
-                  <Feather name="trash-2" size={16} color={TEXT_MUTED} />
-                </Pressable>
-              </View>
-              <AddressAutocompleteInput
-                label=""
-                placeholder="Search stop address..."
-                value={stop.address?.formattedAddress}
-                zIndex={extraStops.length - index + 1}
-                onSelectPlace={(place) => handleSelectExtraStopPlace(stop.id, place)}
-                onFocus={() => setActiveKey(stop.id)}
-                onClear={() => handleClearExtraStopPlace(stop.id)}
-                borderColor={INPUT_BORDER}
-                backgroundColor="#FFFFFF"
-              />
-              {stop.address &&
-                renderDetailsPanel(
-                  stop.id,
-                  stop.address,
-                  stop.propertyType,
-                  'Property Type',
-                  (option) => handleSelectExtraStopPropertyType(stop.id, option),
-                  (hasElevator) => handleChangeExtraStopElevator(stop.id, hasElevator),
-                  (count) => handleChangeExtraStopStairs(stop.id, count),
-                  (parkingType) => handleChangeExtraStopParking(stop.id, parkingType)
-                )}
-            </View>
-          </View>
-        ))}
 
         <View style={styles.divider} />
 
@@ -423,11 +301,6 @@ export function Locations({
               )}
           </View>
         </View>
-
-        <View style={styles.divider} />
-        <Pressable onPress={handleAddExtraStop} style={styles.addStopButton}>
-          <Text style={styles.addStopText}>+ Add an extra stop</Text>
-        </Pressable>
       </View>
 
       {routeEstimate && (
@@ -475,13 +348,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#10B981',
     marginTop: 4,
-  },
-  extraDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: TEXT_MUTED,
-    marginTop: 5,
   },
   timelineConnector: {
     flex: 1,
@@ -553,14 +419,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: TEXT_PRIMARY,
     marginRight: SPACING.sm,
-  },
-  addStopButton: {
-    alignSelf: 'flex-start',
-  },
-  addStopText: {
-    color: ACCENT,
-    fontWeight: '600',
-    fontSize: FONT_SIZES.sm,
   },
   mapPreviewCard: {
     height: 110,
