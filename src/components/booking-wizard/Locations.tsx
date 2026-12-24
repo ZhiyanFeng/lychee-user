@@ -364,7 +364,6 @@ export function Locations({
             pitchEnabled={false}
             rotateEnabled={false}
             toolbarEnabled={false}
-            liteMode
           >
             <Marker coordinate={{ latitude: fromAddress.latitude, longitude: fromAddress.longitude }}>
               <View style={[styles.mapPin, styles.mapPinA]}>
