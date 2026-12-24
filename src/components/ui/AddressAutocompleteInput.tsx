@@ -325,7 +325,8 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    paddingHorizontal: SPACING.md,
+    paddingLeft: SPACING.md,
+    paddingRight: 38,
     fontSize: FONT_SIZES.md,
     height: 44,
   },

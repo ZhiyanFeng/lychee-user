@@ -43,6 +43,8 @@ interface AccessDetailsFieldsProps {
   activeColor?: string;
   trackBorderColor?: string;
   trackBackgroundColor?: string;
+  /** Zeroes out each field's own bottom margin for callers that lay these out with a `gap`-based container (e.g. `<Locations />`'s property-details panel) instead of per-field margins. */
+  compact?: boolean;
 }
 
 /**
@@ -76,8 +78,10 @@ export function AccessDetailsFields({
   activeColor,
   trackBorderColor,
   trackBackgroundColor,
+  compact,
 }: AccessDetailsFieldsProps) {
   const colorProps = { activeColor, trackBorderColor, trackBackgroundColor };
+  const fieldStyle = compact ? { marginBottom: 0 } : undefined;
   const renderFields = () => {
     if (propertyType.askElevator) {
       const elevatorValue =
@@ -91,6 +95,7 @@ export function AccessDetailsFields({
             onChange={(value) => onChangeElevator(value === 'yes')}
             layout="inline"
             variant="segmented"
+            style={fieldStyle}
             {...colorProps}
           />
           {/* Stairs only matters once we know there's no elevator — hidden
@@ -103,6 +108,7 @@ export function AccessDetailsFields({
               onChange={onChangeStairs}
               layout="inline"
               variant="segmented"
+              style={fieldStyle}
               {...colorProps}
             />
           )}
@@ -113,6 +119,7 @@ export function AccessDetailsFields({
             onChange={onChangeParking}
             layout="inline"
             variant="segmented"
+            style={fieldStyle}
             {...colorProps}
           />
         </>
@@ -130,6 +137,7 @@ export function AccessDetailsFields({
           onChange={onChangeStairs}
           layout="inline"
           variant="segmented"
+          style={fieldStyle}
           {...colorProps}
         />
         <PillGroup
@@ -139,6 +147,7 @@ export function AccessDetailsFields({
           onChange={onChangeParking}
           layout="inline"
           variant="segmented"
+          style={fieldStyle}
           {...colorProps}
         />
       </>
@@ -147,9 +156,11 @@ export function AccessDetailsFields({
 
   return (
     <>
-      <Text variant="body" style={styles.sectionLabel}>
-        {label}
-      </Text>
+      {label ? (
+        <Text variant="body" style={[styles.sectionLabel, compact && styles.sectionLabelCompact]}>
+          {label}
+        </Text>
+      ) : null}
       {renderFields()}
     </>
   );
@@ -160,6 +171,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: spacing.xs,
     marginBottom: spacing.xs,
+  },
+  sectionLabelCompact: {
+    marginTop: 0,
+    marginBottom: 0,
   },
 });
 

@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  LayoutAnimation,
+  Platform,
+  UIManager,
+} from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Feather } from '@expo/vector-icons';
 import { AddressAutocompleteInput, PropertyTypeSelector } from '../ui';
@@ -13,6 +21,13 @@ import { SPACING, FONT_SIZES } from '../../constants';
 
 type Slot = 'from' | 'to';
 
+// LayoutAnimation on Android is opt-in behind this experimental flag (iOS
+// has it enabled by default) — needed for the accordion's auto
+// expand/collapse (see `setActiveStop` below) to animate smoothly there too.
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 // Pixel-mandated palette for this screen specifically (matches the
 // "Pickup & Route" mockup exactly) rather than the app's theme-driven
 // default colors — see `PillGroup`/`AccessDetailsFields`/
@@ -23,7 +38,6 @@ const CARD_BORDER = '#E2E8F0';
 const INPUT_BORDER = '#CBD5E1';
 const PANEL_BG = '#F8FAFC';
 const TEXT_PRIMARY = '#111827';
-const TEXT_MUTED = '#64748B';
 
 interface LocationsProps {
   fromAddress: AddressDetails | null;
@@ -165,10 +179,16 @@ export function Locations({
   moveScopeReadOnly = false,
 }: LocationsProps) {
   // Which row's property-type/access-details panel is currently expanded —
-  // `null` until at least one address has been selected. Auto-set on
-  // address selection and on focusing either address field; never more
-  // than one expanded at once.
-  const [activeKey, setActiveKey] = useState<Slot | null>(null);
+  // `null` until at least one address has been selected. 100% automatic:
+  // selecting/focusing an address field expands that stop and collapses
+  // the other into its summary chip; there's no manual collapse control.
+  // Every change goes through `setActiveStop` so the expand/collapse
+  // animates smoothly instead of snapping.
+  const [activeStop, setActiveStopRaw] = useState<Slot | null>(null);
+  const setActiveStop = (stop: Slot | null) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setActiveStopRaw(stop);
+  };
   const mapRef = useRef<MapView>(null);
 
   // Straight-line (haversine) estimate — shown immediately as a fallback
@@ -248,7 +268,7 @@ export function Locations({
 
   const handleSelectPlace = (slot: Slot, place: GooglePlaceSelection) => {
     onSelectPlace(slot, place);
-    setActiveKey(slot);
+    setActiveStop(slot);
 
     // Auto-detect + select a starting property type from the resolved
     // place, so the user isn't forced to manually set every pill for the
@@ -273,14 +293,16 @@ export function Locations({
     onChangeStairs: (count: number) => void,
     onChangeParking: (parkingType: ParkingType) => void
   ) => {
-    const isActive = activeKey === key;
+    const isActive = activeStop === key;
 
     // Only collapse into a chip once there's something to summarize — a
     // property type not yet chosen always renders expanded so the user
-    // isn't stuck unable to pick one.
+    // isn't stuck unable to pick one. Tapping the chip is the only way to
+    // re-expand a collapsed stop — there's no separate manual collapse
+    // control; the other stop auto-collapses this one instead.
     if (propertyType && !isActive) {
       return (
-        <Pressable onPress={() => setActiveKey(key)} style={styles.summaryChip}>
+        <Pressable onPress={() => setActiveStop(key)} style={styles.summaryChip}>
           <Text style={styles.summaryChipText} numberOfLines={1}>
             {summarizeDetails(propertyType, address)}
           </Text>
@@ -291,12 +313,6 @@ export function Locations({
 
     return (
       <View style={styles.panel}>
-        {propertyType && (
-          <Pressable onPress={() => setActiveKey(null)} style={styles.panelCollapseRow} hitSlop={8}>
-            <Text style={styles.panelCollapseText}>Collapse</Text>
-            <Feather name="chevron-up" size={16} color={TEXT_MUTED} />
-          </Pressable>
-        )}
         <PropertyTypeRow
           label={label}
           options={propertyTypes}
@@ -312,6 +328,7 @@ export function Locations({
             onChangeElevator={onChangeElevator}
             onChangeStairs={onChangeStairs}
             onChangeParking={onChangeParking}
+            compact
             {...ACCESS_DETAILS_COLORS}
           />
         )}
@@ -338,7 +355,7 @@ export function Locations({
               value={fromAddress?.formattedAddress}
               zIndex={2}
               onSelectPlace={(place) => handleSelectPlace('from', place)}
-              onFocus={() => setActiveKey('from')}
+              onFocus={() => setActiveStop('from')}
               onClear={onClearPlace ? () => onClearPlace('from') : undefined}
               borderColor={INPUT_BORDER}
               backgroundColor="#FFFFFF"
@@ -374,7 +391,7 @@ export function Locations({
               value={toAddress?.formattedAddress}
               zIndex={1}
               onSelectPlace={(place) => handleSelectPlace('to', place)}
-              onFocus={() => setActiveKey('to')}
+              onFocus={() => setActiveStop('to')}
               onClear={onClearPlace ? () => onClearPlace('to') : undefined}
               borderColor={INPUT_BORDER}
               backgroundColor="#FFFFFF"
@@ -515,7 +532,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: SPACING.sm,
+    marginBottom: 0,
   },
   rowLabel: {
     fontSize: FONT_SIZES.sm,
@@ -528,6 +545,7 @@ const styles = StyleSheet.create({
     padding: 12,
     marginTop: 4,
     marginBottom: 4,
+    gap: 12,
   },
   summaryChip: {
     flexDirection: 'row',
@@ -547,18 +565,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: TEXT_PRIMARY,
     marginRight: SPACING.sm,
-  },
-  panelCollapseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    marginBottom: SPACING.sm,
-  },
-  panelCollapseText: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
-    color: TEXT_MUTED,
-    marginRight: 2,
   },
   mapPreviewCard: {
     flex: 1,

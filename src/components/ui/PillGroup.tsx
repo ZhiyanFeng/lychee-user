@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '../../hooks';
 import { SPACING, FONT_SIZES } from '../../constants';
 
@@ -47,6 +47,8 @@ interface PillGroupProps<T extends string | number = string> {
   activeColor?: string;
   trackBorderColor?: string;
   trackBackgroundColor?: string;
+  /** Overrides this group's outer container style (e.g. to zero out the default `marginBottom` for a caller using its own `gap`-based spacing). */
+  style?: StyleProp<ViewStyle>;
 }
 
 /**
@@ -67,6 +69,7 @@ export function PillGroup<T extends string | number = string>({
   activeColor,
   trackBorderColor,
   trackBackgroundColor,
+  style,
 }: PillGroupProps<T>) {
   const { colors } = useTheme();
   const isInline = layout === 'inline';
@@ -125,7 +128,7 @@ export function PillGroup<T extends string | number = string>({
 
   if (isInline) {
     return (
-      <View style={[styles.container, styles.inlineContainer]}>
+      <View style={[styles.container, styles.inlineContainer, style]}>
         {label && <Text style={[styles.label, styles.inlineLabel, { color: colors.text }]}>{label}</Text>}
         {optionsNode}
       </View>
@@ -133,7 +136,7 @@ export function PillGroup<T extends string | number = string>({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, style]}>
       {label && <Text style={[styles.label, { color: colors.text }]}>{label}</Text>}
       {optionsNode}
     </View>
