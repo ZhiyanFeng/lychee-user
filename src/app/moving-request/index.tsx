@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookingFlow } from '../../components/booking-wizard';
+import { BookingFlow } from '../../components/moving-wizards/residential';
 
 /**
  * Route entry for the moving-request wizard — kept thin per expo-router

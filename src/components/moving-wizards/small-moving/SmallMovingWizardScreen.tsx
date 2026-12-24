@@ -9,9 +9,9 @@ import {
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Container, Layout, Button, Text, formatPropertyTypeLabel } from '../ui';
-import { useColors } from '../../hooks/useColors';
-import { useAuth } from '../../hooks';
+import { Container, Layout, Button, Text, formatPropertyTypeLabel } from '../../ui';
+import { useColors } from '../../../hooks/useColors';
+import { useAuth } from '../../../hooks';
 import {
   BookingHeader,
   Locations,
@@ -19,19 +19,19 @@ import {
   useAddressPair,
   useWizardStepExit,
   animateNextLayout,
-} from '../booking-wizard';
+} from '../shared';
 import { Step1MoveType, SMALL_MOVING_ROOMS_TO_MOVE_OPTIONS } from './Step1MoveType';
 import { Step3PhotoUpload } from './Step3PhotoUpload';
 import { Step4ReviewSubmit } from './Step4ReviewSubmit';
-import { spacing } from '../../../themes';
-import { isFutureDate } from '../../utils/date';
-import { useRfqPhotoUpload } from '../../hooks/useRfqPhotoUpload';
-import { useAppDispatch, useAppSelector } from '../../store';
-import { fetchUser, selectUser, selectUserExists } from '../../store/slices/userSlice';
-import { fetchOpenRequests } from '../../store/slices/openRequestSlice';
-import { fetchRfqLookups, selectPropertyTypes } from '../../store/slices/rfqLookupsSlice';
-import type { ParkingType } from '../../store/slices/movingRequestSlice';
-import type { AdditionalServiceType } from '../../types';
+import { spacing } from '../../../../themes';
+import { isFutureDate } from '../../../utils/date';
+import { useRfqPhotoUpload } from '../../../hooks/useRfqPhotoUpload';
+import { useAppDispatch, useAppSelector } from '../../../store';
+import { fetchUser, selectUser, selectUserExists } from '../../../store/slices/userSlice';
+import { fetchOpenRequests } from '../../../store/slices/openRequestSlice';
+import { fetchRfqLookups, selectPropertyTypes } from '../../../store/slices/rfqLookupsSlice';
+import type { ParkingType } from '../../../store/slices/movingRequestSlice';
+import type { AdditionalServiceType } from '../../../types';
 import {
   setAddress,
   setOriginPropertyTypeId,
@@ -61,7 +61,7 @@ import {
   selectPhotos,
   selectSubmitting,
   selectSubmitError,
-} from '../../store/slices/movingRequestSlice';
+} from '../../../store/slices/movingRequestSlice';
 
 
 // rfqs.move_date is a DATE column — validate the plain 'YYYY-MM-DD' shape
@@ -94,7 +94,7 @@ const STEP_TITLES: Record<number, string> = {
  * Steps 2-3 reuse the Residential Moving wizard's `Locations`/
  * `Step2Schedule` components verbatim (same Google Places autocomplete,
  * property-type picker, and Dynamic Conditional Swap access-details
- * logic) — see `booking-wizard/BookingFlow.tsx` for the canonical
+ * logic) — see `moving-wizards/residential/BookingFlow.tsx` for the canonical
  * reference this mirrors, including sharing the same `movingRequestSlice`
  * Redux draft (tagged `activeWizard: 'smallMoving'` so it doesn't collide
  * with Residential's draft — see `ActiveWizard` and `explore.tsx`'s

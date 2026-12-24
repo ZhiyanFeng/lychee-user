@@ -1,12 +1,12 @@
 import React from 'react';
 import { View, Image, StyleSheet, Pressable } from 'react-native';
-import { Text, formatPropertyTypeLabel } from '../ui';
-import type { PropertyTypeOption } from '../ui';
-import type { AddressDetails } from '../../store/slices/movingRequestSlice';
-import type { RfqPhotoItem } from '../../hooks/useRfqPhotoUpload';
-import { useTheme } from '../../hooks';
-import { formatDisplayDate } from '../../utils/date';
-import { SPACING, FONT_SIZES } from '../../constants';
+import { Text, formatPropertyTypeLabel } from '../../ui';
+import type { PropertyTypeOption } from '../../ui';
+import type { AddressDetails } from '../../../store/slices/movingRequestSlice';
+import type { RfqPhotoItem } from '../../../hooks/useRfqPhotoUpload';
+import { useTheme } from '../../../hooks';
+import { formatDisplayDate } from '../../../utils/date';
+import { SPACING, FONT_SIZES } from '../../../constants';
 
 interface Step4ReviewSubmitProps {
   /** Precomputed display label for the RFQ-level `roomsToMove` choice

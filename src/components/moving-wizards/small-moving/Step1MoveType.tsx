@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Text, PillGroup } from '../ui';
-import { useTheme } from '../../hooks';
-import { SPACING } from '../../constants';
+import { Text, PillGroup } from '../../ui';
+import { useTheme } from '../../../hooks';
+import { SPACING } from '../../../constants';
 
 // Small Moving only ever submits `roomsToMove` as 0 or 1 — any other value
 // is a 400 from the backend for this service. Exported so

@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import type { SpecialtyItem } from '../../store/slices/movingRequestSlice';
-import { useTheme } from '../../hooks';
-import { SPACING, FONT_SIZES } from '../../constants';
+import type { SpecialtyItem } from '../../../store/slices/movingRequestSlice';
+import { useTheme } from '../../../hooks';
+import { SPACING, FONT_SIZES } from '../../../constants';
 
 interface SpecialtyItemsFieldsProps {
   items: SpecialtyItem[];

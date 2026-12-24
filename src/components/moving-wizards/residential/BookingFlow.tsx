@@ -2,22 +2,22 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Container, Layout, Button, Text } from '../ui';
-import { useColors } from '../../hooks/useColors';
-import { useAuth } from '../../hooks';
-import { BookingHeader } from './BookingHeader';
-import { Locations } from './Locations';
-import { Step2Schedule, ROOMS_TO_MOVE_OPTIONS } from './Step2Schedule';
+import { Container, Layout, Button, Text } from '../../ui';
+import { useColors } from '../../../hooks/useColors';
+import { useAuth } from '../../../hooks';
+import { BookingHeader } from '../shared/BookingHeader';
+import { Locations } from '../shared/Locations';
+import { Step2Schedule, ROOMS_TO_MOVE_OPTIONS } from '../shared/Step2Schedule';
 import { Step3Review } from './Step3Review';
-import { useAddressPair } from './useAddressPair';
-import { useWizardStepExit } from './useWizardStepExit';
-import { animateNextLayout } from './wizardAnimation';
-import { spacing } from '../../../themes';
-import { isFutureDate } from '../../utils/date';
-import { useAppDispatch, useAppSelector } from '../../store';
-import { fetchRfqLookups, selectPropertyTypes } from '../../store/slices/rfqLookupsSlice';
-import { fetchUser, selectUser, selectUserExists } from '../../store/slices/userSlice';
-import { fetchOpenRequests } from '../../store/slices/openRequestSlice';
+import { useAddressPair } from '../shared/useAddressPair';
+import { useWizardStepExit } from '../shared/useWizardStepExit';
+import { animateNextLayout } from '../shared/wizardAnimation';
+import { spacing } from '../../../../themes';
+import { isFutureDate } from '../../../utils/date';
+import { useAppDispatch, useAppSelector } from '../../../store';
+import { fetchRfqLookups, selectPropertyTypes } from '../../../store/slices/rfqLookupsSlice';
+import { fetchUser, selectUser, selectUserExists } from '../../../store/slices/userSlice';
+import { fetchOpenRequests } from '../../../store/slices/openRequestSlice';
 import {
   ParkingType,
   SpecialtyItem,
@@ -49,8 +49,8 @@ import {
   selectAdditionalServices,
   selectSubmitting,
   selectSubmitError,
-} from '../../store/slices/movingRequestSlice';
-import type { AdditionalServiceType } from '../../types';
+} from '../../../store/slices/movingRequestSlice';
+import type { AdditionalServiceType } from '../../../types';
 
 // rfqs.move_date is a DATE column — validate the plain 'YYYY-MM-DD' shape
 // client-side before ever sending it (the DatePickerModal only ever

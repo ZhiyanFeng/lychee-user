@@ -1,9 +1,9 @@
 import React from 'react';
-import { PillGroup, Text } from '../ui';
-import type { PillOption, PropertyTypeOption } from '../ui';
-import type { AddressDetails, ParkingType } from '../../store/slices/movingRequestSlice';
+import { PillGroup, Text } from '../../ui';
+import type { PillOption, PropertyTypeOption } from '../../ui';
+import type { AddressDetails, ParkingType } from '../../../store/slices/movingRequestSlice';
 import { StyleSheet } from 'react-native';
-import { spacing } from '../../../themes';
+import { spacing } from '../../../../themes';
 
 const ELEVATOR_OPTIONS: PillOption<'yes' | 'no'>[] = [
   { label: 'Yes', value: 'yes' },

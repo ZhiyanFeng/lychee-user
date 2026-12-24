@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
-import type { AddressDetails } from '../../store/slices/movingRequestSlice';
+import type { GooglePlaceSelection, PropertyTypeOption } from '../../ui';
+import type { AddressDetails } from '../../../store/slices/movingRequestSlice';
 import { animateNextLayout } from './wizardAnimation';
 
 export type Slot = 'from' | 'to';

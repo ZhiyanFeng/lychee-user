@@ -1,10 +1,10 @@
 import React from 'react';
 import { View, Image, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { Text, Button } from '../ui';
-import { useTheme } from '../../hooks';
-import { SPACING, FONT_SIZES } from '../../constants';
-import type { RfqPhotoItem } from '../../hooks/useRfqPhotoUpload';
+import { Text, Button } from '../../ui';
+import { useTheme } from '../../../hooks';
+import { SPACING, FONT_SIZES } from '../../../constants';
+import type { RfqPhotoItem } from '../../../hooks/useRfqPhotoUpload';
 
 interface Step3PhotoUploadProps {
   photos: RfqPhotoItem[];

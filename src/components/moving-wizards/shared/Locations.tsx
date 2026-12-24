@@ -11,14 +11,14 @@ import {
 } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Feather } from '@expo/vector-icons';
-import { AddressAutocompleteInput, PropertyTypeSelector } from '../ui';
-import type { GooglePlaceSelection, PropertyTypeOption } from '../ui';
-import type { AddressDetails, ParkingType } from '../../store/slices/movingRequestSlice';
+import { AddressAutocompleteInput, PropertyTypeSelector } from '../../ui';
+import type { GooglePlaceSelection, PropertyTypeOption } from '../../ui';
+import type { AddressDetails, ParkingType } from '../../../store/slices/movingRequestSlice';
 import { AccessDetailsFields } from './AccessDetailsFields';
-import { estimateRoute } from '../../utils/route';
-import { fetchDrivingRoute, type DrivingRoute } from '../../services/routesService';
-import { inferPropertyDefaults } from '../../utils/propertyDefaults';
-import { SPACING, FONT_SIZES } from '../../constants';
+import { estimateRoute } from '../../../utils/route';
+import { fetchDrivingRoute, type DrivingRoute } from '../../../services/routesService';
+import { inferPropertyDefaults } from '../../../utils/propertyDefaults';
+import { SPACING, FONT_SIZES } from '../../../constants';
 
 type Slot = 'from' | 'to';
 

@@ -1,11 +1,11 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Text, formatPropertyTypeLabel } from '../ui';
-import type { PropertyTypeOption } from '../ui';
-import type { AddressDetails, SpecialtyItem } from '../../store/slices/movingRequestSlice';
-import { useColors } from '../../hooks/useColors';
-import { formatDisplayDate } from '../../utils/date';
-import { spacing } from '../../../themes';
+import { Text, formatPropertyTypeLabel } from '../../ui';
+import type { PropertyTypeOption } from '../../ui';
+import type { AddressDetails, SpecialtyItem } from '../../../store/slices/movingRequestSlice';
+import { useColors } from '../../../hooks/useColors';
+import { formatDisplayDate } from '../../../utils/date';
+import { spacing } from '../../../../themes';
 
 interface Step3ReviewProps {
   fromAddress: AddressDetails | null;

@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, Switch, TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import type { SpecialtyItem } from '../../store/slices/movingRequestSlice';
-import type { AdditionalServiceType } from '../../types';
+import type { SpecialtyItem } from '../../../store/slices/movingRequestSlice';
+import type { AdditionalServiceType } from '../../../types';
 import { DatePickerModal } from './DatePickerModal';
 import { SpecialtyItemsFields } from './SpecialtyItemsFields';
-import { formatDisplayDate } from '../../utils/date';
+import { formatDisplayDate } from '../../../utils/date';
 
 const TIME_WINDOW_OPTIONS: { label: string; hours: string; value: string }[] = [
   { label: 'Morning', hours: '8am–12pm', value: 'Morning' },
