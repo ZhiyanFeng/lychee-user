@@ -290,11 +290,12 @@ export function BookingFlow() {
 
   // Cancels the booking flow outright (as opposed to `handleBack`'s "save
   // and exit"): if nothing's been entered yet there's nothing to lose, so
-  // exit straight to Home; otherwise confirm first, since this wipes the
-  // draft rather than leaving it resumable.
+  // exit straight back to Explore (see `handleBack`'s comment on why not
+  // Home); otherwise confirm first, since this wipes the draft rather than
+  // leaving it resumable.
   const handleClose = () => {
     if (!isDraftDirty()) {
-      router.replace('/(app)');
+      router.replace('/(app)/explore');
       return;
     }
     Alert.alert('Discard booking?', "Your moving details won't be saved.", [
@@ -305,7 +306,7 @@ export function BookingFlow() {
         onPress: () => {
           skipPersistOnUnmountRef.current = true;
           dispatch(resetMovingRequest());
-          router.replace('/(app)');
+          router.replace('/(app)/explore');
         },
       },
     ]);
