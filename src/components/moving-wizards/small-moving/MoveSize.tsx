@@ -11,45 +11,59 @@ const ACCENT_BG = '#EFF6FF';
 const CARD_BORDER = '#E2E8F0';
 const TEXT_PRIMARY = '#0F172A';
 const TEXT_MUTED = '#64748B';
-const DESCRIPTION_TEXT = '#475569';
 const CHECK_CIRCLE_BORDER = '#CBD5E1';
 const CALLOUT_BG = '#F1F5F9';
 const CALLOUT_TITLE = '#334155';
 const CALLOUT_ICON = '#475569';
+const PILL_BG = '#F1F5F9';
+const CHECK_GREEN = '#10B981';
+const CHECK_TEXT = '#334155';
 
 // Small Moving only ever submits `roomsToMove` as 0 or 1 — any other value
-// is a 400 from the backend for this service. Each card's copy/icon lives
-// alongside its `value`/`label` here so the selection UI and the backend
-// payload mapping can never drift apart. `iconColor`/`iconBg` give each
-// card its own distinct, always-on icon color (not just blue-on-select) so
-// the two options stay visually distinguishable even when neither is
-// selected yet.
+// is a 400 from the backend for this service. Each card's copy/icon/
+// "Typical Setup" preview content all live alongside its `value` here so
+// the selection UI, the preview card, and the backend payload mapping can
+// never drift apart.
 const CARDS: {
   value: number;
   label: string;
-  description: string;
-  tagline: string;
+  subtitle: string;
   icon: keyof typeof Ionicons.glyphMap;
-  iconColor: string;
-  iconBg: string;
+  iconColorUnselected: string;
+  iconBgUnselected: string;
+  setupLabel: string;
+  vehicleLabel: string;
+  checklist: string[];
 }[] = [
   {
     value: 0,
     label: 'Few Specific Items',
-    description: '1–5 individual items like a sofa, mattress, desk, or appliance.',
-    tagline: 'Best for single pieces or store pickups',
+    subtitle: '1–5 individual items (sofa, mattress, desk, or appliance)',
     icon: 'cube-outline',
-    iconColor: '#D97706',
-    iconBg: '#FEF3C7',
+    iconColorUnselected: '#D97706',
+    iconBgUnselected: '#FEF3C7',
+    setupLabel: 'TYPICAL SETUP FOR FEW SPECIFIC ITEMS',
+    vehicleLabel: 'Cargo Van / Pickup',
+    checklist: [
+      'Great for store pickups, Marketplace finds, or single appliances',
+      'Select exact furniture & appliance pieces in Step 3',
+      'Includes moving blankets, straps & basic floor protection',
+    ],
   },
   {
     value: 1,
     label: 'Single Room / Dorm',
-    description: 'Bedroom furniture plus 5–15 boxes or storage bins.',
-    tagline: 'Fits a bed frame, dresser, desk & personal items',
+    subtitle: 'Bedroom furniture + 5–15 boxes or storage bins',
     icon: 'bed-outline',
-    iconColor: '#0D9488',
-    iconBg: '#CCFBF1',
+    iconColorUnselected: '#64748B',
+    iconBgUnselected: '#F1F5F9',
+    setupLabel: 'TYPICAL SETUP FOR SINGLE ROOM / DORM',
+    vehicleLabel: 'Cargo Van / 10ft Truck',
+    checklist: [
+      'Fits a bed frame, mattress, dresser, desk & up to 15 boxes',
+      'Ideal for student dorms, basement suites, or shared rooms',
+      'Includes moving blankets, straps & basic floor protection',
+    ],
   },
 ];
 
@@ -74,19 +88,22 @@ interface MoveSizeProps {
 /**
  * Step 1 of `SmallMovingWizardScreen`: lets the customer pick what kind of
  * small move this is — directly the RFQ-level `roomsToMove` field (not a
- * per-address property type) — via two rich, self-explanatory selection
- * cards (icon, title, description, tagline) rather than a plain pill row,
- * plus a muted callout redirecting customers who actually need a full
- * Residential move to that wizard instead. Only offers the two values the
- * backend accepts for the Small Moving service (0 = few specific items,
- * 1 = single room/dorm), so the UI can't produce an invalid value by
- * construction.
+ * per-address property type) — via two compact horizontal selection rows
+ * (icon, title, 2-line subtitle, radio indicator), a dynamic "Typical
+ * Setup" preview card (vehicle/crew pills + 3 reassurance checkmarks) that
+ * updates to match whichever option is selected, and a muted callout
+ * redirecting customers who actually need a full Residential move to that
+ * wizard instead. Only offers the two values the backend accepts for the
+ * Small Moving service (0 = few specific items, 1 = single room/dorm), so
+ * the UI can't produce an invalid value by construction.
  */
 export function MoveSize({ value, onSelectRoomsToMove, onSwitchToResidential }: MoveSizeProps) {
+  const selectedCard = CARDS.find((card) => card.value === value) ?? null;
+
   return (
     <View>
       <Text style={styles.heading}>Tell us what you're moving</Text>
-      <Text style={styles.subheading}>We'll tailor your items list and truck size next.</Text>
+      <Text style={styles.subheading}>Select a scope to tailor your items list and vehicle.</Text>
 
       <View style={styles.cardStack}>
         {CARDS.map((card) => {
@@ -97,26 +114,62 @@ export function MoveSize({ value, onSelectRoomsToMove, onSwitchToResidential }: 
               onPress={() => onSelectRoomsToMove(card.value)}
               style={[styles.card, selected ? styles.cardSelected : styles.cardUnselected]}
             >
-              <View style={styles.cardTopRow}>
-                <View style={[styles.iconBadge, { backgroundColor: card.iconBg }]}>
-                  <Ionicons name={card.icon} size={24} color={card.iconColor} />
-                </View>
-                <View
-                  style={[
-                    styles.checkCircle,
-                    selected ? styles.checkCircleSelected : styles.checkCircleUnselected,
-                  ]}
-                >
-                  {selected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
-                </View>
+              <View
+                style={[
+                  styles.iconBadge,
+                  { backgroundColor: selected ? '#DBEAFE' : card.iconBgUnselected },
+                ]}
+              >
+                <Ionicons
+                  name={card.icon}
+                  size={24}
+                  color={selected ? ACCENT : card.iconColorUnselected}
+                />
               </View>
-              <Text style={styles.cardTitle}>{card.label}</Text>
-              <Text style={styles.cardDescription}>{card.description}</Text>
-              <Text style={styles.cardTagline}>{card.tagline}</Text>
+
+              <View style={styles.cardTextCol}>
+                <Text style={styles.cardTitle}>{card.label}</Text>
+                <Text style={styles.cardSubtitle}>{card.subtitle}</Text>
+              </View>
+
+              <View
+                style={[
+                  styles.radio,
+                  selected ? styles.radioSelected : styles.radioUnselected,
+                ]}
+              >
+                {selected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+              </View>
             </Pressable>
           );
         })}
       </View>
+
+      {selectedCard && (
+        <View style={styles.setupCard}>
+          <Text style={styles.setupLabel}>{selectedCard.setupLabel}</Text>
+
+          <View style={styles.pillRow}>
+            <View style={styles.pill}>
+              <Ionicons name="car-outline" size={14} color={TEXT_MUTED} />
+              <Text style={styles.pillText}>{selectedCard.vehicleLabel}</Text>
+            </View>
+            <View style={styles.pill}>
+              <Ionicons name="people-outline" size={14} color={TEXT_MUTED} />
+              <Text style={styles.pillText}>1–2 Movers</Text>
+            </View>
+          </View>
+
+          <View style={styles.checklist}>
+            {selectedCard.checklist.map((line) => (
+              <View key={line} style={styles.checklistRow}>
+                <Ionicons name="checkmark-circle" size={16} color={CHECK_GREEN} />
+                <Text style={styles.checklistText}>{line}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
 
       <Pressable onPress={onSwitchToResidential} style={styles.callout}>
         <Ionicons name="home-outline" size={20} color={CALLOUT_ICON} />
@@ -131,7 +184,7 @@ export function MoveSize({ value, onSelectRoomsToMove, onSwitchToResidential }: 
 
 const styles = StyleSheet.create({
   heading: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '700',
     color: TEXT_PRIMARY,
     marginBottom: 4,
@@ -139,14 +192,17 @@ const styles = StyleSheet.create({
   subheading: {
     fontSize: 14,
     color: TEXT_MUTED,
-    marginBottom: 20,
+    marginBottom: 16,
   },
   cardStack: {
-    gap: 14,
+    gap: 12,
   },
   card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
     borderRadius: 16,
-    padding: 18,
     borderWidth: 1.5,
   },
   cardSelected: {
@@ -157,12 +213,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderColor: CARD_BORDER,
   },
-  cardTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
   iconBadge: {
     width: 48,
     height: 48,
@@ -170,34 +220,80 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkCircle: {
+  cardTextCol: {
+    flex: 1,
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: TEXT_PRIMARY,
+    marginBottom: 2,
+  },
+  cardSubtitle: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: TEXT_MUTED,
+  },
+  radio: {
     width: 22,
     height: 22,
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkCircleSelected: {
+  radioSelected: {
     backgroundColor: ACCENT,
   },
-  checkCircleUnselected: {
+  radioUnselected: {
     borderWidth: 1.5,
     borderColor: CHECK_CIRCLE_BORDER,
   },
-  cardTitle: {
-    fontSize: 16,
+  setupCard: {
+    marginTop: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: CARD_BORDER,
+    padding: 16,
+  },
+  setupLabel: {
+    fontSize: 11,
     fontWeight: '700',
-    color: TEXT_PRIMARY,
-    marginBottom: 4,
-  },
-  cardDescription: {
-    fontSize: 14,
-    color: DESCRIPTION_TEXT,
-    marginBottom: 6,
-  },
-  cardTagline: {
-    fontSize: 12,
+    letterSpacing: 0.6,
     color: TEXT_MUTED,
+  },
+  pillRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: PILL_BG,
+    borderRadius: 20,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  pillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: TEXT_MUTED,
+  },
+  checklist: {
+    marginTop: 14,
+    gap: 10,
+  },
+  checklistRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  checklistText: {
+    flex: 1,
+    fontSize: 13,
+    color: CHECK_TEXT,
   },
   callout: {
     flexDirection: 'row',
@@ -208,7 +304,7 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: 1,
     borderColor: CARD_BORDER,
-    marginTop: 8,
+    marginTop: 14,
   },
   calloutTextCol: {
     flex: 1,
